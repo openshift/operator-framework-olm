@@ -275,3 +275,5 @@ replace (
 replace github.com/onsi/ginkgo/v2 => github.com/onsi/ginkgo/v2 v2.14.0
 
 replace github.com/onsi/gomega => github.com/onsi/gomega v1.30.0
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.17.6-sec.1
