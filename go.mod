@@ -260,3 +260,5 @@ replace (
 )
 
 replace golang.org/x/net => github.com/openshift-sustaining/net v0.50.0-sec.3
+
+replace k8s.io/client-go => ./patched-modules/k8s.io/client-go
