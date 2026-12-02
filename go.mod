@@ -252,3 +252,5 @@ replace (
 	github.com/operator-framework/operator-lifecycle-manager => ./staging/operator-lifecycle-manager
 	github.com/operator-framework/operator-registry => ./staging/operator-registry
 )
+
+replace k8s.io/client-go => ./patched-modules/k8s.io/client-go
