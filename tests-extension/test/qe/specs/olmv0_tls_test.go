@@ -2,10 +2,15 @@ package specs
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"io"
 	"log"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -139,6 +144,7 @@ func TestProbeTLSConnectionClassifiesModernProtocolRejection(t *testing.T) {
 		tls.VersionTLS13,
 		tls.VersionTLS13,
 		nil,
+		nil,
 		time.Second,
 	)
 	if err != nil {
@@ -163,10 +169,82 @@ func TestProbeTLSConnectionClassifiesModernProtocolRejection(t *testing.T) {
 		tls.VersionTLS12,
 		tls.VersionTLS12,
 		supportedTLS12CipherIDs(),
+		nil,
 		time.Second,
 	)
 	if !isTLSProtocolVersionRejection(err) {
 		t.Fatalf("TLS 1.2 error = %v, want handshake-stage protocol rejection", err)
+	}
+}
+
+func TestProbeTLSConnectionUsesOptionalClientCertificate(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	server.Config.ErrorLog = log.New(io.Discard, "", 0)
+	server.TLS = &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		MaxVersion: tls.VersionTLS12,
+		ClientAuth: tls.RequireAnyClientCert,
+	}
+	server.StartTLS()
+	defer server.Close()
+
+	_, err := probeTLSConnection(
+		context.Background(),
+		server.Listener.Addr().String(),
+		"route.example.test",
+		tls.VersionTLS12,
+		tls.VersionTLS12,
+		supportedTLS12CipherIDs(),
+		nil,
+		time.Second,
+	)
+	if err == nil {
+		t.Fatal("expected certificate-less TLS handshake to fail")
+	}
+
+	clientCertificate := newTestClientCertificate(t)
+	state, err := probeTLSConnection(
+		context.Background(),
+		server.Listener.Addr().String(),
+		"route.example.test",
+		tls.VersionTLS12,
+		tls.VersionTLS12,
+		supportedTLS12CipherIDs(),
+		&clientCertificate,
+		time.Second,
+	)
+	if err != nil {
+		t.Fatalf("TLS handshake with client certificate failed: %v", err)
+	}
+	if !state.HandshakeComplete || state.Version != tls.VersionTLS12 {
+		t.Fatalf("connection state = %+v, want completed TLS 1.2 handshake", state)
+	}
+}
+
+func newTestClientCertificate(t *testing.T) tls.Certificate {
+	t.Helper()
+
+	privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("generate client key: %v", err)
+	}
+	now := time.Now()
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    now.Add(-time.Minute),
+		NotAfter:     now.Add(time.Minute),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}
+	certificateDER, err := x509.CreateCertificate(rand.Reader, template, template, &privateKey.PublicKey, privateKey)
+	if err != nil {
+		t.Fatalf("create client certificate: %v", err)
+	}
+	return tls.Certificate{
+		Certificate: [][]byte{certificateDER},
+		PrivateKey:  privateKey,
 	}
 }
 
@@ -204,6 +282,7 @@ func TestProbeTLSConnectionDoesNotClassifyTCPFailureAsRejection(t *testing.T) {
 		tls.VersionTLS12,
 		tls.VersionTLS12,
 		supportedTLS12CipherIDs(),
+		nil,
 		time.Second,
 	)
 	if err == nil {
@@ -243,6 +322,7 @@ func TestProbeTLSConnectionDoesNotClassifyAbruptCloseAsRejection(t *testing.T) {
 		tls.VersionTLS12,
 		tls.VersionTLS12,
 		supportedTLS12CipherIDs(),
+		nil,
 		time.Second,
 	)
 	select {
@@ -286,6 +366,7 @@ func TestProbeTLSConnectionDoesNotClassifyTimeoutAsRejection(t *testing.T) {
 		tls.VersionTLS12,
 		tls.VersionTLS12,
 		supportedTLS12CipherIDs(),
+		nil,
 		50*time.Millisecond,
 	)
 	select {

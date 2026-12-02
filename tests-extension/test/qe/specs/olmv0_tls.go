@@ -135,6 +135,7 @@ func probeTLSConnection(
 	minVersion uint16,
 	maxVersion uint16,
 	cipherSuites []uint16,
+	clientCertificate *tls.Certificate,
 	timeout time.Duration,
 ) (tls.ConnectionState, error) {
 	probeCtx, cancel := context.WithTimeout(ctx, timeout)
@@ -145,13 +146,18 @@ func probeTLSConnection(
 		return tls.ConnectionState{}, newTLSProbeError(probeCtx, tlsProbeStageTCP, err)
 	}
 
-	tlsConn := tls.Client(rawConn, &tls.Config{
+	tlsConfig := &tls.Config{
 		ServerName:         serverName,
 		MinVersion:         minVersion,
 		MaxVersion:         maxVersion,
 		CipherSuites:       cipherSuites,
 		InsecureSkipVerify: true, //nolint:gosec // G402: preserve the previous probe and curl -k semantics; certificate trust is outside this TLS-profile test.
-	})
+	}
+	if clientCertificate != nil {
+		tlsConfig.Certificates = []tls.Certificate{*clientCertificate}
+	}
+
+	tlsConn := tls.Client(rawConn, tlsConfig)
 	defer func() { _ = tlsConn.Close() }()
 
 	if err := tlsConn.HandshakeContext(probeCtx); err != nil {

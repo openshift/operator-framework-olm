@@ -180,6 +180,35 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 			e2e.Logf("Route %s created with host: %s", route.routeName, routeHost)
 		}
 
+		// Load the client certificate before probing because marketplace metrics
+		// requires mutual TLS even when only negotiating a protocol and cipher.
+		g.By("Load the marketplace metrics client certificate")
+		oc.NotShowInfo()
+		clientCert, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.crt}").Output()
+		oc.SetShowInfo()
+		o.Expect(err).NotTo(o.HaveOccurred())
+		o.Expect(clientCert).NotTo(o.BeEmpty())
+
+		oc.NotShowInfo()
+		clientKey, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.key}").Output()
+		oc.SetShowInfo()
+		o.Expect(err).NotTo(o.HaveOccurred())
+		o.Expect(clientKey).NotTo(o.BeEmpty())
+
+		certData, err := base64.StdEncoding.DecodeString(clientCert)
+		o.Expect(err).NotTo(o.HaveOccurred())
+		keyData, err := base64.StdEncoding.DecodeString(clientKey)
+		o.Expect(err).NotTo(o.HaveOccurred())
+		marketplaceClientCertificate, err := tls.X509KeyPair(certData, keyData)
+		o.Expect(err).NotTo(o.HaveOccurred())
+
+		clientCertificateForRoute := func(route routeInfo) *tls.Certificate {
+			if route.routeName == "marketplace-metrics" {
+				return &marketplaceClientCertificate
+			}
+			return nil
+		}
+
 		g.By("3) Wait for each route to negotiate TLS 1.2 with an Intermediate profile cipher")
 		const (
 			routeTLSReadyInterval = 5 * time.Second
@@ -207,6 +236,7 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 					tls.VersionTLS12,
 					tls.VersionTLS12,
 					intermediateTLS12.ids,
+					clientCertificateForRoute(routes[i]),
 					tlsProbeTimeout,
 				)
 				if lastProbeErr != nil {
@@ -304,6 +334,7 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 					tls.VersionTLS12,
 					tls.VersionTLS12,
 					intermediateTLS12.ids,
+					clientCertificateForRoute(routes[i]),
 					tlsProbeTimeout,
 				)
 				if probeErr != nil {
@@ -358,6 +389,7 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 					tls.VersionTLS13,
 					tls.VersionTLS13,
 					nil,
+					clientCertificateForRoute(routes[i]),
 					tlsProbeTimeout,
 				)
 				if lastTLS13Err != nil {
@@ -373,6 +405,7 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 					tls.VersionTLS12,
 					tls.VersionTLS12,
 					modernTLS12CipherIDs,
+					clientCertificateForRoute(routes[i]),
 					tlsProbeTimeout,
 				)
 				if lastTLS12Err == nil {
@@ -400,22 +433,8 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 		o.Expect(token).NotTo(o.BeEmpty())
 		e2e.Logf("Got prometheus-k8s token for OLM operator metrics")
 
-		// Get client certificates for marketplace metrics
-		// Use NotShowInfo() to avoid logging sensitive certificate data
-		g.By("Extract client certificates from metrics-client-certs secret")
-		oc.NotShowInfo()
-		clientCert, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.crt}").Output()
-		oc.SetShowInfo()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(clientCert).NotTo(o.BeEmpty())
-
-		oc.NotShowInfo()
-		clientKey, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.key}").Output()
-		oc.SetShowInfo()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(clientKey).NotTo(o.BeEmpty())
-
-		// Decode and write certificates to temp files (sensitive data, not logged)
+		// Write the already-decoded certificates to temp files for curl
+		// (sensitive data, not logged).
 		// Use unique temp files to avoid collisions and reduce exposure risk
 		certTempFile, err := os.CreateTemp("", "metrics-client-*.crt")
 		o.Expect(err).NotTo(o.HaveOccurred())
@@ -431,16 +450,11 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 			_ = os.Remove(keyFile)
 		}()
 
-		// Use base64 decoding directly without logging the content
-		certData, err := base64.StdEncoding.DecodeString(clientCert)
-		o.Expect(err).NotTo(o.HaveOccurred())
 		_, err = certTempFile.Write(certData)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		err = certTempFile.Close()
 		o.Expect(err).NotTo(o.HaveOccurred())
 
-		keyData, err := base64.StdEncoding.DecodeString(clientKey)
-		o.Expect(err).NotTo(o.HaveOccurred())
 		_, err = keyTempFile.Write(keyData)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		err = keyTempFile.Close()
