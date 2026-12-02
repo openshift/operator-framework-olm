@@ -2,9 +2,10 @@ package specs
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
-	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,7 +16,6 @@ import (
 
 	g "github.com/onsi/ginkgo/v2"
 	o "github.com/onsi/gomega"
-	configv1 "github.com/openshift/api/config/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 	e2e "k8s.io/kubernetes/test/e2e/framework"
 
@@ -186,95 +186,45 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 			routeTLSReadyTimeout  = 2 * time.Minute
 			tlsProbeTimeout       = 15 * time.Second
 		)
-		protocolPattern := regexp.MustCompile(`(?m)^\s*Protocol\s*:\s*(\S+)\s*$`)
-		cipherPattern := regexp.MustCompile(`(?m)^\s*Cipher\s*:\s*(\S+)\s*$`)
-		intermediateCiphers := make(map[string]struct{}, len(configv1.TLSProfiles[configv1.TLSProfileIntermediateType].Ciphers))
-		for _, cipher := range configv1.TLSProfiles[configv1.TLSProfileIntermediateType].Ciphers {
-			intermediateCiphers[cipher] = struct{}{}
-		}
-		summarizeTLSProbeOutput := func(output string) string {
-			protocol := "<missing>"
-			if match := protocolPattern.FindStringSubmatch(output); len(match) == 2 {
-				protocol = match[1]
-			}
-			cipher := "<missing>"
-			if match := cipherPattern.FindStringSubmatch(output); len(match) == 2 {
-				cipher = match[1]
-			}
-			return fmt.Sprintf("bytes=%d, protocol=%q, cipher=%q, contains_NONE=%t", len(output), protocol, cipher, strings.Contains(output, "(NONE)"))
-		}
-		probeTLS12 := func(ctx context.Context, routeHost string) (string, error) {
-			probeCtx, cancel := context.WithTimeout(ctx, tlsProbeTimeout)
-			defer cancel()
-
-			cmd := exec.CommandContext(probeCtx, "openssl", "s_client", "-connect", routeHost+":443", "-servername", routeHost, "-tls1_2")
-			cmd.Stdin = strings.NewReader("\n")
-			output, cmdErr := cmd.CombinedOutput()
-			outputStr := string(output)
-			probeError := func(reason string) error {
-				if cmdErr != nil {
-					return fmt.Errorf("%s: %w", reason, cmdErr)
-				}
-				return errors.New(reason)
-			}
-
-			if probeCtx.Err() == context.DeadlineExceeded {
-				return outputStr, fmt.Errorf("openssl probe timed out after %s", tlsProbeTimeout)
-			}
-			if strings.TrimSpace(outputStr) == "" {
-				return outputStr, probeError("openssl probe returned empty output")
-			}
-			if strings.Contains(outputStr, "(NONE)") {
-				return outputStr, probeError("openssl probe did not negotiate a protocol or cipher")
-			}
-
-			protocolMatch := protocolPattern.FindStringSubmatch(outputStr)
-			if len(protocolMatch) != 2 {
-				return outputStr, probeError("openssl probe returned invalid output without a protocol")
-			}
-			if protocolMatch[1] != "TLSv1.2" {
-				return outputStr, fmt.Errorf("openssl probe negotiated wrong protocol %q, expected TLSv1.2", protocolMatch[1])
-			}
-
-			cipherMatch := cipherPattern.FindStringSubmatch(outputStr)
-			if len(cipherMatch) != 2 {
-				return outputStr, probeError("openssl probe returned invalid output without a cipher")
-			}
-			cipher := cipherMatch[1]
-			if cipher == "0000" || strings.EqualFold(cipher, "NONE") {
-				return outputStr, fmt.Errorf("openssl probe negotiated wrong cipher %q", cipher)
-			}
-			if _, ok := intermediateCiphers[cipher]; !ok {
-				return outputStr, fmt.Errorf("openssl probe negotiated cipher %q outside the Intermediate profile", cipher)
-			}
-			if cmdErr != nil {
-				return outputStr, fmt.Errorf("openssl probe failed after negotiating TLSv1.2 with cipher %s: %w", cipher, cmdErr)
-			}
-
-			return outputStr, nil
-		}
+		intermediateTLS12, err := intermediateTLS12Profile()
+		o.Expect(err).NotTo(o.HaveOccurred())
 
 		for i, routeHost := range routeHosts {
 			e2e.Logf("Waiting up to %s for TLS 1.2 readiness on route %s (%s)", routeTLSReadyTimeout, routes[i].routeName, routeHost)
 			var (
-				attempts     int
-				lastOutput   string
-				lastProbeErr error
+				attempts       int
+				lastState      tls.ConnectionState
+				lastProbeErr   error
+				lastProfileErr error
 			)
 			err := wait.PollUntilContextTimeout(context.TODO(), routeTLSReadyInterval, routeTLSReadyTimeout, true, func(ctx context.Context) (bool, error) {
 				attempts++
-				lastOutput, lastProbeErr = probeTLS12(ctx, routeHost)
+				lastProfileErr = nil
+				lastState, lastProbeErr = probeTLSConnection(
+					ctx,
+					net.JoinHostPort(routeHost, "443"),
+					routeHost,
+					tls.VersionTLS12,
+					tls.VersionTLS12,
+					intermediateTLS12.ids,
+					tlsProbeTimeout,
+				)
 				if lastProbeErr != nil {
 					e2e.Logf("TLS 1.2 probe attempt %d for route %s is not ready: %v", attempts, routes[i].routeName, lastProbeErr)
+					return false, nil
+				}
+				lastProfileErr = validateIntermediateTLS12(lastState, intermediateTLS12)
+				if lastProfileErr != nil {
+					e2e.Logf("TLS 1.2 probe attempt %d for route %s negotiated an unexpected connection: %v; %s", attempts, routes[i].routeName, lastProfileErr, tlsConnectionSummary(lastState))
 					return false, nil
 				}
 				return true, nil
 			})
 			if err != nil {
-				e2e.Failf("TLS 1.2 readiness check for route %s (%s) failed after %d attempts over %s: %v; last probe error: %v; last openssl summary: %s",
-					routes[i].routeName, routeHost, attempts, routeTLSReadyTimeout, err, lastProbeErr, summarizeTLSProbeOutput(lastOutput))
+				e2e.Failf("TLS 1.2 readiness check for route %s (%s) failed after %d attempts over %s: %v; last probe error: %v; last profile error: %v; last TLS state: %s",
+					routes[i].routeName, routeHost, attempts, routeTLSReadyTimeout, err, lastProbeErr, lastProfileErr, tlsConnectionSummary(lastState))
 			}
-			e2e.Logf("TLS 1.2 connection to %s works correctly with Intermediate profile", routes[i].routeName)
+			e2e.Logf("TLS 1.2 connection to %s works correctly with Intermediate profile: %s", routes[i].routeName, tlsConnectionSummary(lastState))
 		}
 
 		g.By("4) Update TLS configuration to Modern profile")
@@ -347,20 +297,24 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 			g.By("Verify TLS 1.2 connection succeeds after restore")
 			for i, routeHost := range routeHosts {
 				e2e.Logf("Testing TLS 1.2 connection to route after restore: %s", routeHost)
-				opensslCmd := fmt.Sprintf("echo | openssl s_client -connect %s:443 -tls1_2 2>&1", routeHost)
-				output, cmdErr := exec.Command("bash", "-c", opensslCmd).Output()
-				if cmdErr != nil {
-					e2e.Logf("openssl command error for %s: %v", routes[i].routeName, cmdErr)
+				state, probeErr := probeTLSConnection(
+					context.TODO(),
+					net.JoinHostPort(routeHost, "443"),
+					routeHost,
+					tls.VersionTLS12,
+					tls.VersionTLS12,
+					intermediateTLS12.ids,
+					tlsProbeTimeout,
+				)
+				if probeErr != nil {
+					e2e.Logf("Warning: TLS 1.2 probe for %s failed after restore: %v", routes[i].routeName, probeErr)
 					continue
 				}
-				outputStr := string(output)
-
-				// Verify TLS 1.2 connection succeeds - should contain "New", "TLSv1.2", and "Protocol  : TLSv1.2"
-				if !strings.Contains(outputStr, "New") || !strings.Contains(outputStr, "TLSv1.2") {
-					e2e.Logf("Warning: TLS 1.2 connection to %s may not have been fully restored", routes[i].routeName)
-				} else {
-					e2e.Logf("TLS 1.2 connection to %s works correctly after restore", routes[i].routeName)
+				if profileErr := validateIntermediateTLS12(state, intermediateTLS12); profileErr != nil {
+					e2e.Logf("Warning: TLS 1.2 connection to %s is outside the restored Intermediate profile: %v; %s", routes[i].routeName, profileErr, tlsConnectionSummary(state))
+					continue
 				}
+				e2e.Logf("TLS 1.2 connection to %s works correctly after restore: %s", routes[i].routeName, tlsConnectionSummary(state))
 			}
 		}()
 
@@ -384,21 +338,58 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 		})
 		o.Expect(err).NotTo(o.HaveOccurred(), "TLS configuration did not propagate to deployments")
 
-		g.By("5) Verify TLS 1.2 connection fails with Modern profile (should contain NONE)")
+		g.By("5) Verify TLS 1.3 works and TLS 1.2 negotiation is rejected with Modern profile")
+		modernTLS12CipherIDs := supportedTLS12CipherIDs()
+		o.Expect(modernTLS12CipherIDs).NotTo(o.BeEmpty())
 		for i, routeHost := range routeHosts {
-			e2e.Logf("Testing TLS 1.2 connection to route with Modern profile: %s", routeHost)
-			opensslCmd := fmt.Sprintf("echo | openssl s_client -connect %s:443 -tls1_2 2>&1 | grep -E 'Protocol|Cipher'", routeHost)
-			output, err := exec.Command("bash", "-c", opensslCmd).Output()
-			if err != nil {
-				e2e.Logf("openssl command error (expected with Modern profile): %v", err)
-			}
-			outputStr := string(output)
+			e2e.Logf("Waiting up to %s for Modern TLS readiness on route %s (%s)", routeTLSReadyTimeout, routes[i].routeName, routeHost)
+			var (
+				attempts       int
+				lastTLS13State tls.ConnectionState
+				lastTLS13Err   error
+				lastTLS12Err   error
+			)
+			err := wait.PollUntilContextTimeout(context.TODO(), routeTLSReadyInterval, routeTLSReadyTimeout, true, func(ctx context.Context) (bool, error) {
+				attempts++
+				lastTLS13State, lastTLS13Err = probeTLSConnection(
+					ctx,
+					net.JoinHostPort(routeHost, "443"),
+					routeHost,
+					tls.VersionTLS13,
+					tls.VersionTLS13,
+					nil,
+					tlsProbeTimeout,
+				)
+				if lastTLS13Err != nil {
+					lastTLS12Err = nil
+					e2e.Logf("TLS 1.3 probe attempt %d for route %s is not ready: %v", attempts, routes[i].routeName, lastTLS13Err)
+					return false, nil
+				}
 
-			// With Modern profile, TLS 1.2 should NOT work - should contain "(NONE)" indicating no cipher negotiated
-			if !strings.Contains(outputStr, "(NONE)") {
-				e2e.Failf("TLS 1.2 connection to %s should have failed with Modern profile but succeeded", routes[i].routeName)
+				_, lastTLS12Err = probeTLSConnection(
+					ctx,
+					net.JoinHostPort(routeHost, "443"),
+					routeHost,
+					tls.VersionTLS12,
+					tls.VersionTLS12,
+					modernTLS12CipherIDs,
+					tlsProbeTimeout,
+				)
+				if lastTLS12Err == nil {
+					e2e.Logf("TLS 1.2 probe attempt %d for route %s still succeeds; waiting for Modern profile", attempts, routes[i].routeName)
+					return false, nil
+				}
+				if !isTLSProtocolVersionRejection(lastTLS12Err) {
+					e2e.Logf("TLS 1.2 probe attempt %d for route %s did not receive a protocol-version alert, so it does not prove Modern rejection: %v", attempts, routes[i].routeName, lastTLS12Err)
+					return false, nil
+				}
+				return true, nil
+			})
+			if err != nil {
+				e2e.Failf("Modern TLS readiness check for route %s (%s) failed after %d attempts over %s: %v; last TLS 1.3 error: %v; last TLS 1.3 state: %s; last TLS 1.2 error: %v",
+					routes[i].routeName, routeHost, attempts, routeTLSReadyTimeout, err, lastTLS13Err, tlsConnectionSummary(lastTLS13State), lastTLS12Err)
 			}
-			e2e.Logf("TLS 1.2 connection to %s correctly rejected with Modern profile", routes[i].routeName)
+			e2e.Logf("TLS 1.3 connection to %s works (%s), and TLS 1.2 was rejected during handshake: %v", routes[i].routeName, tlsConnectionSummary(lastTLS13State), lastTLS12Err)
 		}
 
 		g.By("6) Get metrics using appropriate authentication method")
