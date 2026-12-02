@@ -255,3 +255,5 @@ replace (
 	github.com/operator-framework/operator-lifecycle-manager => ./staging/operator-lifecycle-manager
 	github.com/operator-framework/operator-registry => ./staging/operator-registry
 )
+
+exclude sigs.k8s.io/controller-tools v0.23.0
