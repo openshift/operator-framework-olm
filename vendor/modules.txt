@@ -1751,7 +1751,7 @@ k8s.io/apiserver/plugin/pkg/authorizer/webhook
 k8s.io/cli-runtime/pkg/genericclioptions
 k8s.io/cli-runtime/pkg/printers
 k8s.io/cli-runtime/pkg/resource
-# k8s.io/client-go v0.27.8
+# k8s.io/client-go v0.27.8 => ./patched-modules/k8s.io/client-go
 ## explicit; go 1.20
 k8s.io/client-go/applyconfigurations/admissionregistration/v1
 k8s.io/client-go/applyconfigurations/admissionregistration/v1alpha1
@@ -2379,3 +2379,4 @@ sigs.k8s.io/yaml
 # github.com/operator-framework/operator-registry => ./staging/operator-registry
 # sigs.k8s.io/structured-merge-diff => sigs.k8s.io/structured-merge-diff v1.0.1-0.20191108220359-b1b620dd3f06
 # golang.org/x/net => github.com/openshift-sustaining/net v0.35.0-sec.3
+# k8s.io/client-go => ./patched-modules/k8s.io/client-go
