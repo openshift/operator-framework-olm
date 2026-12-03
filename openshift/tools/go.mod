@@ -140,3 +140,5 @@ tool (
 	helm.sh/helm/v3/cmd/helm
 	sigs.k8s.io/controller-tools/cmd/controller-gen
 )
+
+exclude sigs.k8s.io/controller-tools v0.23.0
