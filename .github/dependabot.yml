@@ -1,7 +1,11 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directory: /
+    # The root Go module follows staging syncs.
+    directories:
+      - /openshift
+      - /openshift/tools
+      - /tests-extension
     schedule:
       interval: weekly
     commit-message:
