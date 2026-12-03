@@ -25,7 +25,6 @@ GO_PKG := github.com/operator-framework
 REGISTRY_PKG := $(GO_PKG)/operator-registry
 OLM_PKG := $(GO_PKG)/operator-lifecycle-manager
 API_PKG := $(GO_PKG)/api
-ROOT_PKG := github.com/openshift/operator-framework-olm
 
 COLLECT_PROFILES_CMD := $(addprefix bin/, collect-profiles)
 OPM := $(addprefix bin/, opm)
@@ -92,10 +91,10 @@ $(OLM_CMDS):
 	go build $(version_flags) $(GO_BUILD_OPTS) $(GO_BUILD_TAGS) -o bin/$(shell basename $@) $@
 
 $(PSM_CMD): FORCE
-	go build $(GO_BUILD_OPTS) $(GO_BUILD_TAGS) -o $(PSM_CMD) $(ROOT_PKG)/cmd/package-server-manager
+	go -C openshift build $(GO_BUILD_OPTS) $(GO_BUILD_TAGS) -o "$(ROOT_DIR)/$(PSM_CMD)" ./cmd/package-server-manager
 
 $(COLLECT_PROFILES_CMD): FORCE
-	go build $(GO_BUILD_OPTS) $(GO_BUILD_TAGS) -o $(COLLECT_PROFILES_CMD) $(ROOT_PKG)/cmd/collect-profiles
+	go -C openshift build $(GO_BUILD_OPTS) $(GO_BUILD_TAGS) -o "$(ROOT_DIR)/$(COLLECT_PROFILES_CMD)" ./cmd/collect-profiles
 
 .PHONY: cross
 cross: version_flags=-X '$(REGISTRY_PKG)/cmd/opm/version.gitCommit=$(GIT_COMMIT)' -X '$(REGISTRY_PKG)/cmd/opm/version.opmVersion=$(OPM_VERSION)' -X '$(REGISTRY_PKG)/cmd/opm/version.buildDate=$(BUILD_DATE)'
@@ -131,7 +130,7 @@ unit/api:
 	$(MAKE) unit WHAT=api TARGET_NAME=test
 
 unit/psm:
-	go test $(ROOT_DIR)/pkg/package-server-manager/...
+	go -C openshift test ./pkg/package-server-manager/...
 
 unit: ## Run unit tests
 	$(ROOT_DIR)/scripts/unit.sh
@@ -152,8 +151,14 @@ e2e/olm: ## Run e2e olm tests
 	E2E_GINKGO_OPTS="$(if $(ARTIFACT_DIR),--output-dir='$(ARTIFACT_DIR)') --junit-report junit_e2e.xml" \
 	$(MAKE) e2e
 
+.PHONY: vendor-openshift
+vendor-openshift:
+	go -C openshift mod tidy
+	go -C openshift mod vendor
+	go -C openshift mod verify
+
 .PHONY: vendor
-vendor:
+vendor: vendor-openshift
 	go mod tidy
 	go mod vendor
 	go mod verify
