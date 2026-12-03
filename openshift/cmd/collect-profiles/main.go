@@ -26,7 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/openshift/operator-framework-olm/pkg/profiling/config"
+	"github.com/openshift/operator-framework-olm/openshift/pkg/profiling/config"
 )
 
 const (

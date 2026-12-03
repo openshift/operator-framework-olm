@@ -28,7 +28,7 @@ import (
 
 	configv1 "github.com/openshift/api/config/v1"
 	libcrypto "github.com/openshift/library-go/pkg/crypto"
-	"github.com/openshift/operator-framework-olm/pkg/manifests"
+	"github.com/openshift/operator-framework-olm/openshift/pkg/manifests"
 	olmv1alpha1 "github.com/operator-framework/api/pkg/operators/v1alpha1"
 	olmapiserver "github.com/operator-framework/operator-lifecycle-manager/pkg/lib/apiserver"
 

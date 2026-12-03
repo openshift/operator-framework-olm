@@ -24,8 +24,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	"github.com/openshift/operator-framework-olm/pkg/leaderelection"
-	controllers "github.com/openshift/operator-framework-olm/pkg/package-server-manager"
+	"github.com/openshift/operator-framework-olm/openshift/pkg/leaderelection"
+	controllers "github.com/openshift/operator-framework-olm/openshift/pkg/package-server-manager"
 	//+kubebuilder:scaffold:imports
 )
 

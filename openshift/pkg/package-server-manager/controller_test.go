@@ -6,7 +6,7 @@ import (
 
 	semver "github.com/blang/semver/v4"
 	configv1 "github.com/openshift/api/config/v1"
-	"github.com/openshift/operator-framework-olm/pkg/manifests"
+	"github.com/openshift/operator-framework-olm/openshift/pkg/manifests"
 	"github.com/operator-framework/api/pkg/lib/version"
 	olmv1alpha1 "github.com/operator-framework/api/pkg/operators/v1alpha1"
 	"github.com/stretchr/testify/require"

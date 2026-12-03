@@ -5,7 +5,7 @@ RUN apk update && \
 
 ENV MODULE google.golang.org
 ENV SRC ${GOPATH}/src/${MODULE}
-COPY vendor/${MODULE} ${SRC}
+COPY openshift/vendor/${MODULE} ${SRC}
 RUN echo $(ls ${SRC})
 RUN go install ${SRC}/protobuf/proto ${SRC}/protobuf/cmd/protoc-gen-go ${SRC}/grpc/cmd/protoc-gen-go-grpc
 

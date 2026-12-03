@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/utils/pointer"
 
-	"github.com/openshift/operator-framework-olm/pkg/manifests"
+	"github.com/openshift/operator-framework-olm/openshift/pkg/manifests"
 )
 
 func getReplicas(ha bool) int32 {
