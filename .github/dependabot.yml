@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "NO-ISSUE"
+    ignore:
+      # These modules are synced from upstream into staging/.
+      - dependency-name: github.com/operator-framework/api
+      - dependency-name: github.com/operator-framework/operator-lifecycle-manager
+      - dependency-name: github.com/operator-framework/operator-registry
+    groups:
+      k8s-dependencies:
+        patterns:
+          - "k8s.io/*"
+          - "sigs.k8s.io/*"
