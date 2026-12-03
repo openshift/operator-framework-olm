@@ -11,27 +11,26 @@ import (
 	configv1 "github.com/openshift/api/config/v1"
 )
 
-var intermediateTLS13CipherNames = map[string]struct{}{
-	"TLS_AES_128_GCM_SHA256":       {},
-	"TLS_AES_256_GCM_SHA384":       {},
-	"TLS_CHACHA20_POLY1305_SHA256": {},
-}
-
-var intermediateTLS12CipherIDs = map[string]uint16{
-	"ECDHE-ECDSA-AES128-GCM-SHA256": tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-	"ECDHE-RSA-AES128-GCM-SHA256":   tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-	"ECDHE-ECDSA-AES256-GCM-SHA384": tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-	"ECDHE-RSA-AES256-GCM-SHA384":   tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-	"ECDHE-ECDSA-CHACHA20-POLY1305": tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
-	"ECDHE-RSA-CHACHA20-POLY1305":   tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
-}
-
 type tls12CipherProfile struct {
 	ids       []uint16
 	namesByID map[uint16]string
 }
 
 func mapTLS12CipherProfile(cipherNames []string) (tls12CipherProfile, error) {
+	intermediateTLS13CipherNames := map[string]struct{}{
+		"TLS_AES_128_GCM_SHA256":       {},
+		"TLS_AES_256_GCM_SHA384":       {},
+		"TLS_CHACHA20_POLY1305_SHA256": {},
+	}
+	intermediateTLS12CipherIDs := map[string]uint16{
+		"ECDHE-ECDSA-AES128-GCM-SHA256": tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+		"ECDHE-RSA-AES128-GCM-SHA256":   tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+		"ECDHE-ECDSA-AES256-GCM-SHA384": tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+		"ECDHE-RSA-AES256-GCM-SHA384":   tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+		"ECDHE-ECDSA-CHACHA20-POLY1305": tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+		"ECDHE-RSA-CHACHA20-POLY1305":   tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+	}
+
 	profile := tls12CipherProfile{
 		ids:       make([]uint16, 0, len(cipherNames)),
 		namesByID: make(map[uint16]string, len(cipherNames)),
