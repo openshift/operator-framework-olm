@@ -226,7 +226,7 @@ tests-extension/
 │       └── qe/                   # QE test bindata
 │
 ├── bin/                          # Compiled binaries
-├── .bingo/                       # Tool dependency management
+├── go.mod                        # Module and tool dependencies
 └── Makefile                      # Build and test automation
 ```
 

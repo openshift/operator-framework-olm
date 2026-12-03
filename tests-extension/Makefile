@@ -1,9 +1,3 @@
-# Get the directory where this Makefile is, so we can use it below for including
-# Include the same Bingo variables used by the project
-DIR := $(strip $(shell dirname $(realpath $(lastword $(MAKEFILE_LIST)))))
-# Use openshift's Bingo variables
-include $(DIR)/.bingo/Variables.mk
-
 # Definitions for the extended tests
 
 GO_PKG_NAME := github.com/openshift-eng/openshift-tests-extension
@@ -111,13 +105,13 @@ vet: #HELP Run go vet against code.
 	go vet ./...
 
 .PHONY: lint
-lint: $(GOLANGCI_LINT) #HELP Run golangci linter.
-	$(GOLANGCI_LINT) run ./test/... ./cmd/...
+lint: #HELP Run golangci linter.
+	go tool golangci-lint run ./test/... ./cmd/...
 # 	exclude the bindata
 
 .PHONY: fix-lint
-fix-lint: $(GOLANGCI_LINT) #HELP Fix lint issues
-	$(GOLANGCI_LINT) run --fix
+fix-lint: #HELP Fix lint issues
+	go tool golangci-lint run --fix
 
 .PHONY: verify-images-json
 verify-images-json: #HELP Verify that 'images' subcommand outputs valid JSON (no log pollution)
@@ -125,13 +119,12 @@ verify-images-json: #HELP Verify that 'images' subcommand outputs valid JSON (no
 
 # Bindata generation
 .PHONY: bindata
-bindata: $(GO_BINDATA)
 
 # Force rebuild by adding FORCE to dependencies
 bindata: pkg/bindata/qe/bindata.go
 pkg/bindata/qe/bindata.go: FORCE
 	mkdir -p $(@D)
-	$(GO_BINDATA) -nocompress -nometadata \
+	go tool go-bindata -nocompress -nometadata \
 		-pkg testdata -o $@ -prefix "testextended" test/qe/testdata/...
 	gofmt -s -w $@
 
