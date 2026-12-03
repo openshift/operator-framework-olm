@@ -186,21 +186,21 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 		oc.NotShowInfo()
 		clientCert, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.crt}").Output()
 		oc.SetShowInfo()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(clientCert).NotTo(o.BeEmpty())
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to read tls.crt from metrics-client-certs secret")
+		o.Expect(clientCert).NotTo(o.BeEmpty(), "tls.crt in metrics-client-certs secret was empty")
 
 		oc.NotShowInfo()
 		clientKey, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.key}").Output()
 		oc.SetShowInfo()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(clientKey).NotTo(o.BeEmpty())
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to read tls.key from metrics-client-certs secret")
+		o.Expect(clientKey).NotTo(o.BeEmpty(), "tls.key in metrics-client-certs secret was empty")
 
 		certData, err := base64.StdEncoding.DecodeString(clientCert)
-		o.Expect(err).NotTo(o.HaveOccurred())
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to decode tls.crt from metrics-client-certs secret")
 		keyData, err := base64.StdEncoding.DecodeString(clientKey)
-		o.Expect(err).NotTo(o.HaveOccurred())
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to decode tls.key from metrics-client-certs secret")
 		marketplaceClientCertificate, err := tls.X509KeyPair(certData, keyData)
-		o.Expect(err).NotTo(o.HaveOccurred())
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to parse metrics-client-certs TLS key pair")
 
 		clientCertificateForRoute := func(route routeInfo) *tls.Certificate {
 			if route.routeName == "marketplace-metrics" {
@@ -371,7 +371,7 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 
 		g.By("5) Verify TLS 1.3 works and TLS 1.2 negotiation is rejected with Modern profile")
 		modernTLS12CipherIDs := supportedTLS12CipherIDs()
-		o.Expect(modernTLS12CipherIDs).NotTo(o.BeEmpty())
+		o.Expect(modernTLS12CipherIDs).NotTo(o.BeEmpty(), "no supported TLS 1.2 ciphers available for Modern profile probe")
 		for i, routeHost := range routeHosts {
 			e2e.Logf("Waiting up to %s for Modern TLS readiness on route %s (%s)", routeTLSReadyTimeout, routes[i].routeName, routeHost)
 			var (
