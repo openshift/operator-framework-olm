@@ -73,13 +73,14 @@ func newFakeCSVNamespaceLabelerPlugin(t *testing.T, options ...fakeClientOption)
 
 	t.Log("starting informers")
 	ctx, cancel := context.WithCancel(context.TODO())
-	stopCtx := make(chan struct{})
-	go func() {
-		<-ctx.Done()
-		stopCtx <- struct{}{}
-	}()
-	informerFactory.Start(stopCtx)
-	operatorsInformerFactory.Start(stopCtx)
+	// Pass ctx.Done() directly: cancel() closes the channel, broadcasting to
+	// every informer listener at once. Do not bridge cancellation through a
+	// separate stop channel — sending a single value into it is consumed by
+	// one listener while channelContext.Err() re-checks find the channel
+	// empty, returning a nil error that panics context.cancel ("missing
+	// cancel error") in the propagateCancel watcher goroutine.
+	informerFactory.Start(ctx.Done())
+	operatorsInformerFactory.Start(ctx.Done())
 
 	t.Log("waiting for informers to sync")
 	syncCtx, syncCancel := context.WithTimeout(ctx, 10*time.Second)
