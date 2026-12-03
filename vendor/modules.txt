@@ -453,8 +453,8 @@ github.com/json-iterator/go
 ## explicit; go 1.18
 github.com/kisielk/errcheck
 github.com/kisielk/errcheck/errcheck
-# github.com/klauspost/compress v1.18.0
-## explicit; go 1.22
+# github.com/klauspost/compress v1.18.0 => github.com/openshift-sustaining/compress v1.19.2-sec.1
+## explicit; go 1.24
 github.com/klauspost/compress
 github.com/klauspost/compress/flate
 github.com/klauspost/compress/fse
@@ -2360,3 +2360,4 @@ sigs.k8s.io/yaml
 # github.com/operator-framework/operator-lifecycle-manager => ./staging/operator-lifecycle-manager
 # github.com/operator-framework/operator-registry => ./staging/operator-registry
 # golang.org/x/net => github.com/openshift-sustaining/net v0.50.0-sec.3
+# github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.19.2-sec.1
