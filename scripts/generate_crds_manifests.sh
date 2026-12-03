@@ -14,11 +14,12 @@ set -o pipefail
 ROOT_DIR=$(dirname "${BASH_SOURCE[0]}")/..
 export GOFLAGS="-mod=vendor"
 
-# HELM comes from bingo, see Makefile include and .bingo dir for specifics
-source .bingo/variables.env
-
-YQ="go run ./vendor/github.com/mikefarah/yq/v3/"
-CONTROLLER_GEN="go run ./vendor/sigs.k8s.io/controller-tools/cmd/controller-gen"
+# Resolve the tools from their module and run them from the repository root.
+# controller-gen uses the current directory to load the packages it processes.
+TOOL_DIR="${ROOT_DIR}/openshift/tools"
+YQ=$(GOWORK=off go -C "${TOOL_DIR}" tool -n yq)
+CONTROLLER_GEN=$(GOWORK=off go -C "${TOOL_DIR}" tool -n controller-gen)
+HELM=$(GOWORK=off go -C "${TOOL_DIR}" tool -n helm)
 
 ver=${OLM_VERSION:-"0.0.0-dev"}
 tmpdir="$(mktemp -p . -d 2>/dev/null || mktemp -d ./tmpdir.XXXXXXX)"
@@ -45,20 +46,20 @@ fi
 cp -R "${ROOT_DIR}/staging/operator-lifecycle-manager/deploy/chart/" "${chartdir}"
 cp "${ROOT_DIR}"/values*.yaml "${tmpdir}"
 cp -R "${ROOT_DIR}/staging/api/pkg/operators/" ${crdsrcdir}
-rm -rf ./manifests/* ${crddir}/*
+rm -rf ${crddir}/*
 
 trap "rm -rf ${tmpdir}" EXIT
 
-${CONTROLLER_GEN} crd:crdVersions=v1 output:crd:dir=${crddir} paths=${crdsrcdir}/...
-${CONTROLLER_GEN} schemapatch:manifests=${crddir} output:dir=${crddir} paths=${crdsrcdir}/...
+"${CONTROLLER_GEN}" crd:crdVersions=v1 output:crd:dir=${crddir} paths=${crdsrcdir}/...
+"${CONTROLLER_GEN}" schemapatch:manifests=${crddir} output:dir=${crddir} paths=${crdsrcdir}/...
 
-${YQ} w --inplace ${crddir}/operators.coreos.com_clusterserviceversions.yaml spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.install.properties.spec.properties.deployments.items.properties.spec.properties.template.properties.spec.properties.containers.items.properties.ports.items.properties.protocol.default TCP
-${YQ} w --inplace ${crddir}/operators.coreos.com_clusterserviceversions.yaml spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.install.properties.spec.properties.deployments.items.properties.spec.properties.template.properties.spec.properties.initContainers.items.properties.ports.items.properties.protocol.default TCP
-${YQ} w --inplace ${crddir}/operators.coreos.com_clusterserviceversions.yaml spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.install.properties.spec.properties.deployments.items.properties.spec.properties.template.properties.metadata.x-kubernetes-preserve-unknown-fields true
-${YQ} d --inplace ${crddir}/operators.coreos.com_operatorconditions.yaml 'spec.versions[*].schema.openAPIV3Schema.properties.spec.properties.overrides.items.required(.==lastTransitionTime)'
+"${YQ}" w --inplace ${crddir}/operators.coreos.com_clusterserviceversions.yaml spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.install.properties.spec.properties.deployments.items.properties.spec.properties.template.properties.spec.properties.containers.items.properties.ports.items.properties.protocol.default TCP
+"${YQ}" w --inplace ${crddir}/operators.coreos.com_clusterserviceversions.yaml spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.install.properties.spec.properties.deployments.items.properties.spec.properties.template.properties.spec.properties.initContainers.items.properties.ports.items.properties.protocol.default TCP
+"${YQ}" w --inplace ${crddir}/operators.coreos.com_clusterserviceversions.yaml spec.versions[0].schema.openAPIV3Schema.properties.spec.properties.install.properties.spec.properties.deployments.items.properties.spec.properties.template.properties.metadata.x-kubernetes-preserve-unknown-fields true
+"${YQ}" d --inplace ${crddir}/operators.coreos.com_operatorconditions.yaml 'spec.versions[*].schema.openAPIV3Schema.properties.spec.properties.overrides.items.required(.==lastTransitionTime)'
 
 for f in ${crddir}/*.yaml ; do
-    ${YQ} d --inplace $f status
+    "${YQ}" d --inplace $f status
     mv -v "$f" "${crddir}/0000_50_olm_00-$(basename $f | ${SED} 's/^.*_\([^.]\+\)\.yaml/\1.crd.yaml/')"
 done
 
@@ -68,12 +69,15 @@ ${SED} -i "s/^[Vv]ersion:.*\$/version: ${ver}/" "${chartdir}/Chart.yaml"
 # CRC_E2E_VALUES contains the path to the values file used for running olm on crc locally
 # this file is generated in scripts/crc-deploy.sh
 CRC_E2E_VALUES=${CRC_E2E_VALUES-""}
-CRC_E2E=("")
+HELM_VALUES=(-f "${tmpdir}/values.yaml")
 if ! [ "${CRC_E2E_VALUES}" = "" ]; then
-  CRC_E2E=(-f "${tmpdir}/${CRC_E2E_VALUES}")
+  HELM_VALUES+=(-f "${tmpdir}/${CRC_E2E_VALUES}")
 fi
 
-${HELM} template -n olm -f "${tmpdir}/values.yaml" ${CRC_E2E[@]} --include-crds --output-dir "${chartdir}" "${chartdir}"
+"${HELM}" template \
+    -n olm "${HELM_VALUES[@]}" --include-crds \
+    --output-dir "${chartdir}" "${chartdir}"
+rm -rf ./manifests/*
 cp -R "${chartdir}"/olm/{templates,crds}/. "./manifests"
 
 add_ibm_managed_cloud_annotations() {
@@ -81,26 +85,26 @@ add_ibm_managed_cloud_annotations() {
 
    for f in "${manifests_dir}"/*.yaml; do
       if [[ ! "$(basename "${f}")" =~ .*\.deployment\..* ]]; then
-         ${YQ} w -d'*' --inplace --style=double "$f" 'metadata.annotations['include.release.openshift.io/ibm-cloud-managed']' true
+         "${YQ}" w -d'*' --inplace --style=double "$f" 'metadata.annotations['include.release.openshift.io/ibm-cloud-managed']' true
       else
          g="${f/%.yaml/.ibm-cloud-managed.yaml}"
          cp "${f}" "${g}"
-         ${YQ} w -d'*' --inplace --style=double "$g" 'metadata.annotations['include.release.openshift.io/ibm-cloud-managed']' true
-         ${YQ} w -d'*' --inplace --style=double "$g" 'metadata.annotations['capability.openshift.io/name']' OperatorLifecycleManager
-         ${YQ} d -d'*' --inplace "$g" 'spec.template.spec.nodeSelector."node-role.kubernetes.io/master"'
+         "${YQ}" w -d'*' --inplace --style=double "$g" 'metadata.annotations['include.release.openshift.io/ibm-cloud-managed']' true
+         "${YQ}" w -d'*' --inplace --style=double "$g" 'metadata.annotations['capability.openshift.io/name']' OperatorLifecycleManager
+         "${YQ}" d -d'*' --inplace "$g" 'spec.template.spec.nodeSelector."node-role.kubernetes.io/master"'
       fi
-      ${YQ} w -d'*' --inplace --style=double "$f" 'metadata.annotations['include.release.openshift.io/self-managed-high-availability']' true
-      ${YQ} w -d'*' --inplace --style=double "$f" 'metadata.annotations['capability.openshift.io/name']' OperatorLifecycleManager
+      "${YQ}" w -d'*' --inplace --style=double "$f" 'metadata.annotations['include.release.openshift.io/self-managed-high-availability']' true
+      "${YQ}" w -d'*' --inplace --style=double "$f" 'metadata.annotations['capability.openshift.io/name']' OperatorLifecycleManager
    done
 }
 
-${YQ} merge --inplace -d'*' manifests/0000_50_olm_00-namespace.yaml scripts/namespaces.patch.yaml
-${YQ} merge --inplace --arrays=append -d'1' manifests/0000_50_olm_[0-9][0-9]*-olm-operator.serviceaccount.yaml scripts/olm-service.patch.yaml
-${YQ} merge --inplace -d'0' manifests/0000_50_olm_00-namespace.yaml scripts/monitoring-namespace.patch.yaml
-${YQ} write --inplace -s scripts/olm-deployment.patch.yaml manifests/0000_50_olm_07-olm-operator.deployment.yaml
-${YQ} write --inplace -s scripts/catalog-deployment.patch.yaml manifests/0000_50_olm_08-catalog-operator.deployment.yaml
-${YQ} write --inplace -s scripts/packageserver-deployment.patch.yaml manifests/0000_50_olm_15-packageserver.clusterserviceversion.yaml
-${YQ} merge --inplace manifests/0000_50_olm_[0-9][0-9]*-olmconfig.yaml scripts/cluster-olmconfig.patch.yaml
+"${YQ}" merge --inplace -d'*' manifests/0000_50_olm_00-namespace.yaml scripts/namespaces.patch.yaml
+"${YQ}" merge --inplace --arrays=append -d'1' manifests/0000_50_olm_[0-9][0-9]*-olm-operator.serviceaccount.yaml scripts/olm-service.patch.yaml
+"${YQ}" merge --inplace -d'0' manifests/0000_50_olm_00-namespace.yaml scripts/monitoring-namespace.patch.yaml
+"${YQ}" write --inplace -s scripts/olm-deployment.patch.yaml manifests/0000_50_olm_07-olm-operator.deployment.yaml
+"${YQ}" write --inplace -s scripts/catalog-deployment.patch.yaml manifests/0000_50_olm_08-catalog-operator.deployment.yaml
+"${YQ}" write --inplace -s scripts/packageserver-deployment.patch.yaml manifests/0000_50_olm_15-packageserver.clusterserviceversion.yaml
+"${YQ}" merge --inplace manifests/0000_50_olm_[0-9][0-9]*-olmconfig.yaml scripts/cluster-olmconfig.patch.yaml
 mv manifests/0000_50_olm_15-packageserver.clusterserviceversion.yaml pkg/manifests/csv.yaml
 cp scripts/packageserver-pdb.yaml manifests/0000_50_olm_00-packageserver.pdb.yaml
 
@@ -112,7 +116,7 @@ spec:
   - name: operator-lifecycle-manager
     from:
       kind: DockerImage
-      name: "$(${YQ} read values.yaml olm.image.ref)"
+      name: "$("${YQ}" read values.yaml olm.image.ref)"
   - name: operator-registry
     from:
       kind: DockerImage
@@ -557,23 +561,23 @@ add_ibm_managed_cloud_annotations "${ROOT_DIR}/manifests"
 hypershift_manifests_dir="${ROOT_DIR}/manifests"
 for f in $(find "${hypershift_manifests_dir}" -type f -name "*.yaml"); do
    if [[ ! "$f" =~ ".deployment.yaml" ]] && [[ ! "$(basename "${f}")" =~ "psm-operator" ]]; then
-      ${YQ} w -d'*' --inplace --style=double "$f" 'metadata.annotations['include.release.openshift.io/hypershift']' true
+      "${YQ}" w -d'*' --inplace --style=double "$f" 'metadata.annotations['include.release.openshift.io/hypershift']' true
    fi
 done
 
-${YQ} d -d'*' --inplace manifests/0000_50_olm_00-packageserver.pdb.yaml 'metadata.annotations[include.release.openshift.io/ibm-cloud-managed]'
-${YQ} d -d'*' --inplace manifests/0000_50_olm_00-packageserver.pdb.yaml 'metadata.annotations[include.release.openshift.io/hypershift]'
+"${YQ}" d -d'*' --inplace manifests/0000_50_olm_00-packageserver.pdb.yaml 'metadata.annotations[include.release.openshift.io/ibm-cloud-managed]'
+"${YQ}" d -d'*' --inplace manifests/0000_50_olm_00-packageserver.pdb.yaml 'metadata.annotations[include.release.openshift.io/hypershift]'
 
 find "${ROOT_DIR}/manifests" -type f -exec $SED -i "/^#/d" {} \;
 find "${ROOT_DIR}/manifests" -type f -exec $SED -i "1{/---/d}" {} \;
 
 # (anik120): uncomment this once https://issues.redhat.com/browse/OLM-2695 is Done.
-#${YQ} delete --inplace -d'1' manifests/0000_50_olm_00-namespace.yaml 'metadata.labels."pod-security.kubernetes.io/enforce*"'
+#"${YQ}" delete --inplace -d'1' manifests/0000_50_olm_00-namespace.yaml 'metadata.labels."pod-security.kubernetes.io/enforce*"'
 
 # Unlike the namespaces shipped in the upstream version, the openshift-operator-lifecycle-manager and openshift-operator
 # namespaces enforce restricted PSA policies, so warnings and audits labels are not neccessary.
-${YQ} delete --inplace -d'*' manifests/0000_50_olm_00-namespace.yaml 'metadata.labels."pod-security.kubernetes.io/warn*"'
-${YQ} delete --inplace -d'*' manifests/0000_50_olm_00-namespace.yaml 'metadata.labels."pod-security.kubernetes.io/audit*"'
+"${YQ}" delete --inplace -d'*' manifests/0000_50_olm_00-namespace.yaml 'metadata.labels."pod-security.kubernetes.io/warn*"'
+"${YQ}" delete --inplace -d'*' manifests/0000_50_olm_00-namespace.yaml 'metadata.labels."pod-security.kubernetes.io/audit*"'
 
 # Let's copy all the manifests to a separate directory for microshift
 mkdir -p "${ROOT_DIR}/microshift-manifests/"
@@ -630,11 +634,11 @@ filtered_yaml="${ROOT_DIR}/microshift-manifests/0000_50_olm_01-networkpolicies.y
 # loop through each NetworkPolicy definition in the input multi-document yaml
 rm -f "${filtered_yaml}"
 
-doc_count=$(${YQ} r -d'*' -l "$yaml_file" | wc -l)
+doc_count=$("${YQ}" r -d'*' -l "$yaml_file" | wc -l)
 for (( i=0; i<doc_count; i++ )); do
-    current_doc=$(${YQ} r -d "$i" "$yaml_file")
-    resource_name="$(echo "$current_doc" | ${YQ} r - metadata.name)"
-    resource_kind="$(echo "$current_doc" | ${YQ} r - kind)"
+    current_doc=$("${YQ}" r -d "$i" "$yaml_file")
+    resource_name="$(echo "$current_doc" | "${YQ}" r - metadata.name)"
+    resource_kind="$(echo "$current_doc" | "${YQ}" r - kind)"
     # filter out the packageserver network policy
     if [[ "${resource_kind}" != "NetworkPolicy" || "${resource_name}" != "packageserver" ]]; then
         echo "---" >> "${filtered_yaml}"

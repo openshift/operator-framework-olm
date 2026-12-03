@@ -111,7 +111,7 @@ EOF
 }
 
 # YQ for applying yaml patches
-YQ="go run ./vendor/github.com/mikefarah/yq/v3/"
+YQ=$(GOWORK=off go -C "$(dirname "${BASH_SOURCE[0]}")/../openshift/tools" tool -n yq)
 
 # CRC_E2E_VALUES is the name of the help values file
 # used to populate manifest templates with the locally built olm images
@@ -153,8 +153,8 @@ if [ "${SKIP_MANIFESTS}" = 0 ]; then
   ./scripts/generate_crds_manifests.sh
 
   # Apply patches
-  ${YQ} write --inplace -s scripts/psm-operator-deployment.crc.e2e.patch.yaml manifests/0000_50_olm_06-psm-operator.deployment.yaml
-  ${YQ} write --inplace -s scripts/collect-profiles.crc.e2e.patch.yaml manifests/0000_50_olm_07-collect-profiles.cronjob.yaml
+  "${YQ}" write --inplace -s scripts/psm-operator-deployment.crc.e2e.patch.yaml manifests/0000_50_olm_06-psm-operator.deployment.yaml
+  "${YQ}" write --inplace -s scripts/collect-profiles.crc.e2e.patch.yaml manifests/0000_50_olm_07-collect-profiles.cronjob.yaml
 
   echo "Deploying OLM"
   find_flags=(-regex ".*\.yaml" -not -regex ".*\.removed\.yaml" -not -regex ".*\.ibm-cloud-managed\.yaml")
