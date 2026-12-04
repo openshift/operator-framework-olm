@@ -199,3 +199,5 @@ replace (
 )
 
 retract v3.11.0+incompatible // https://github.com/operator-framework/operator-lifecycle-manager/issues/2253
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.19.2-sec.1
