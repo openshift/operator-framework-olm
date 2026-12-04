@@ -410,8 +410,6 @@ github.com/openshift/client-go v0.0.0-20261006222332-348fc1ca8bb1 h1:HpoDz9EFYX1
 github.com/openshift/client-go v0.0.0-20261006222332-348fc1ca8bb1/go.mod h1:lFvdJoRyqXFPBtBOFrIo3aAhGutLblBULzdjC96NavI=
 github.com/openshift/library-go v0.0.0-20261019145849-b3e46fec8a08 h1:4LH+5WsywCGVKS7N9Ut4YBeFFbQ7VX4TST5XZbKzH7k=
 github.com/openshift/library-go v0.0.0-20261019145849-b3e46fec8a08/go.mod h1:JOJKlqc8fqB/I632V61geb80zImgXC8FEQR3jn2/syI=
-github.com/operator-framework/operator-registry/v2 v2.0.0-alpha-3 h1:xXffTGs5TbX1tD6T0NKr4Tw24qKeKBG4XiqSgK/8oXg=
-github.com/operator-framework/operator-registry/v2 v2.0.0-alpha-3/go.mod h1:ua8bPJmpolkb5PeiwvRKXOIu3WnzVflmvEFOVoEO9Po=
 github.com/otiai10/copy v1.14.1 h1:5/7E6qsUMBaH5AnQ0sSLzzTg1oTECmcCmT6lvF45Na8=
 github.com/otiai10/copy v1.14.1/go.mod h1:oQwrEDDOci3IM8dJF0d8+jnbfPDllW6vUjNc3DoZm9I=
 github.com/otiai10/mint v1.6.3 h1:87qsV/aw1F5as1eH1zS/yqHY85ANKVMgkDrf9rcxbQs=
@@ -865,6 +863,8 @@ k8s.io/apimachinery v0.37.3 h1:0fC5KINyhJo/QZBIkJ2IeqdWtrI+0WGNAFMnTE8HIjI=
 k8s.io/apimachinery v0.37.3/go.mod h1:OsyLAd4Zzn4L724/ZEQPnH0a6Kn282D6B4LEh8RZ7EM=
 k8s.io/apiserver v0.37.3 h1:8n5UkXHQ13bcIAoNS3jlMqqZXpHevmwpR9HeTDHKvyc=
 k8s.io/apiserver v0.37.3/go.mod h1:zkGrArBIDfNBOOcnDdqKA7ONoLxSk21MooEY6KGv4Us=
+k8s.io/client-go v0.37.3 h1:lWCiKUqAZ4KRcRyvT0tc4+Z0oZM9mzEjdjvIuw0F+RE=
+k8s.io/client-go v0.37.3/go.mod h1:4AMX9QbbAtkVjM+Uq+D6wxcEBKLoDFvoAyXuV5IyWtE=
 k8s.io/code-generator v0.37.3 h1:aMwkdIF08QAY4ySYVi4dvzHo+2yumVEEVrkvgzPLzoo=
 k8s.io/code-generator v0.37.3/go.mod h1:mI82kS7asHqm1HMRwTMZwQWZK5S4dqcPHi7GOK3O7rY=
 k8s.io/component-base v0.37.3 h1:65+3BfMXHmKugOX6Obcj/Z22D6bHzCk5J7CUUdvAyaQ=

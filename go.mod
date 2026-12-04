@@ -16,7 +16,7 @@ require (
 	github.com/openshift/library-go v0.0.0-20261019145849-b3e46fec8a08
 	github.com/operator-framework/api v0.47.1
 	github.com/operator-framework/operator-lifecycle-manager v0.0.0-00010101000000-000000000000
-	github.com/operator-framework/operator-registry v1.74.0
+	github.com/operator-framework/operator-registry/v2 v2.0.0-alpha-3
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
@@ -245,7 +245,7 @@ replace (
 	// use staged repositories
 	github.com/operator-framework/api => ./staging/api
 	github.com/operator-framework/operator-lifecycle-manager => ./staging/operator-lifecycle-manager
-	github.com/operator-framework/operator-registry => ./staging/operator-registry
+	github.com/operator-framework/operator-registry/v2 => ./staging/operator-registry
 )
 
 exclude sigs.k8s.io/controller-tools v0.23.0

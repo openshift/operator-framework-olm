@@ -9,7 +9,7 @@ spec:
   - name: operator-registry
     from:
       kind: DockerImage
-      name: quay.io/operator-framework/configmap-operator-registry:latest
+      name: "quay.io/operator-framework/opm:v2.0.0-alpha-3"
   - name: kube-rbac-proxy
     from:
       kind: DockerImage
