@@ -45,6 +45,7 @@ olm:
 catalog:
   setWorkloadUserID: false
   replicaCount: 1
+  commandArgs: --configmapServerImage=quay.io/operator-framework/configmap-operator-registry:v1.74.0
   opmImageArgs: --opmImage=quay.io/operator-framework/opm:v2.0.0-alpha-3
   image:
     ref: quay.io/operator-framework/olm@sha256:de396b540b82219812061d0d753440d5655250c621c753ed1dc67d6154741607
