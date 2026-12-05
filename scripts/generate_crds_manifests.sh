@@ -104,6 +104,7 @@ ${YQ} merge --inplace manifests/0000_50_olm_[0-9][0-9]*-olmconfig.yaml scripts/c
 mv manifests/0000_50_olm_15-packageserver.clusterserviceversion.yaml pkg/manifests/csv.yaml
 cp scripts/packageserver-pdb.yaml manifests/0000_50_olm_00-packageserver.pdb.yaml
 
+opm_image_arg="$(${YQ} read values.yaml catalog.opmImageArgs)"
 cat << EOF > manifests/image-references
 kind: ImageStream
 apiVersion: image.openshift.io/v1
@@ -116,7 +117,7 @@ spec:
   - name: operator-registry
     from:
       kind: DockerImage
-      name: quay.io/operator-framework/configmap-operator-registry:latest
+      name: "${opm_image_arg#--opmImage=}"
   - name: kube-rbac-proxy
     from:
       kind: DockerImage
