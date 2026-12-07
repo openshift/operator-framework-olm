@@ -274,6 +274,10 @@ func main() {
 		// Add more removed test names below
 		"[sig-operator][Jira:OLM] OLMv0 within a namespace PolarionID:62973-[OTP][Skipped:Disconnected]dedicated way collect profiles cronjob pod missing target.workload.openshift.io management annotation[Serial][Disruptive][Slow]",
 		"[sig-operator][Jira:OLM] OLMv0 within a namespace PolarionID:62973-[OTP]general way collect profiles cronjob pod missing target.workload.openshift.io management annotation",
+		// Removed with the operator-registry v2 (FBC-only) migration: opm
+		// registry prune operates on sqlite index databases, which v2 no
+		// longer supports.
+		"[sig-operator][Jira:OLM] OLMv0 opm should PolarionID:34016-[OTP]opm can prune operators from catalog",
 	)
 
 	// Initialize the environment before running any tests.

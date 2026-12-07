@@ -75,7 +75,6 @@ olm:
   image:
     ref: OLM_IMAGE
 catalog:
-  commandArgs: --configmapServerImage=OPM_IMAGE
   opmImageArgs: --opmImage=OPM_IMAGE
   image:
     ref: OLM_IMAGE

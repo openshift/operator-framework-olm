@@ -741,39 +741,30 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 		var (
 			catName             = "installed-community-25782-global-operators"
 			buildPruningBaseDir = exutil.FixturePath("testdata", "olm")
-			// the namespace and catName are hardcoded in the files
-			cmTemplate       = filepath.Join(buildPruningBaseDir, "cm-csv-etcd.yaml")
-			catsrcCmTemplate = filepath.Join(buildPruningBaseDir, "catalogsource-configmap.yaml")
+			// the fixture's channel head references a CSV that is not in the
+			// catalog, so opm serve rejects the FBC at startup
+			badFixture          = filepath.Join(buildPruningBaseDir, "cm-csv-etcd.yaml")
+			catsrcImageTemplate = filepath.Join(buildPruningBaseDir, "catalogsource-image.yaml")
 		)
 
 		itName := g.CurrentSpecReport().FullText()
 
 		var (
-			cm = olmv0util.ConfigMapDescription{
-				Name:      catName,
-				Namespace: oc.Namespace(),
-				Template:  cmTemplate,
-			}
 			catsrc = olmv0util.CatalogSourceDescription{
 				Name:        catName,
 				Namespace:   oc.Namespace(),
 				DisplayName: "Community bad Operators",
 				Publisher:   "QE",
-				SourceType:  "configmap",
-				Address:     catName,
-				Template:    catsrcCmTemplate,
+				SourceType:  "grpc",
+				Address:     "", //set below to the in-cluster built FBC catalog image
+				Template:    catsrcImageTemplate,
 			}
 		)
 
-		g.By("Create ConfigMap with bad operator manifest")
-		defer cm.Delete(itName, dr)
-		cm.Create(oc, itName, dr)
-
-		// Make sure bad configmap was created
-		g.By("Check configmap")
-		msg, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("cm", "-n", oc.Namespace()).Output()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(strings.Contains(msg, catName)).To(o.BeTrue())
+		g.By("Build the FBC catalog image whose channel head references a missing CSV")
+		// The bad operator manifest keeps the serve cache validation off so
+		// the image builds; the registry pod then fails at opm serve startup.
+		catsrc.Address = olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), catName, badFixture, olmv0util.SkipServeValidation())
 
 		g.By("Create catalog source")
 		defer catsrc.Delete(itName, dr)

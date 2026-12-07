@@ -572,8 +572,8 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within all namespace", func()
 	g.It("PolarionID:22226-[OTP][Skipped:Disconnected]the csv without support AllNamespaces fails for og with allnamespace", g.Label("original-name:[sig-operator][Jira:OLM] OLMv0 within all namespace PolarionID:22226-[Skipped:Disconnected]the csv without support AllNamespaces fails for og with allnamespace"), func() {
 		var (
 			buildPruningBaseDir = exutil.FixturePath("testdata", "olm")
-			cmNcTemplate        = filepath.Join(buildPruningBaseDir, "cm-namespaceconfig.yaml")
-			catsrcCmTemplate    = filepath.Join(buildPruningBaseDir, "catalogsource-configmap.yaml")
+			ncFixture           = filepath.Join(buildPruningBaseDir, "cm-namespaceconfig.yaml")
+			catsrcImageTemplate = filepath.Join(buildPruningBaseDir, "catalogsource-image.yaml")
 			ogAllTemplate       = filepath.Join(buildPruningBaseDir, "og-allns.yaml")
 			subTemplate         = filepath.Join(buildPruningBaseDir, "olm-subscription.yaml")
 			itName              = g.CurrentSpecReport().FullText()
@@ -582,19 +582,14 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within all namespace", func()
 				Namespace: "",
 				Template:  ogAllTemplate,
 			}
-			cm = olmv0util.ConfigMapDescription{
-				Name:      "cm-community-namespaceconfig-operators",
-				Namespace: "", //must be set in iT
-				Template:  cmNcTemplate,
-			}
 			catsrc = olmv0util.CatalogSourceDescription{
 				Name:        "catsrc-community-namespaceconfig-operators",
 				Namespace:   "", //must be set in iT
 				DisplayName: "Community namespaceconfig Operators",
 				Publisher:   "Community",
-				SourceType:  "configmap",
-				Address:     "cm-community-namespaceconfig-operators",
-				Template:    catsrcCmTemplate,
+				SourceType:  "grpc",
+				Address:     "", //set in It to the in-cluster built FBC catalog image
+				Template:    catsrcImageTemplate,
 			}
 			sub = olmv0util.SubscriptionDescription{
 				SubName:                "namespace-configuration-operator",
@@ -605,23 +600,22 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within all namespace", func()
 				CatalogSourceName:      "catsrc-community-namespaceconfig-operators",
 				CatalogSourceNamespace: "", //must be set in iT
 				StartingCSV:            "",
-				CurrentCSV:             "namespace-configuration-operator.v0.1.0", //it matches to that in cm, so set it.
+				CurrentCSV:             "namespace-configuration-operator.v0.1.0", //it matches to that in the fixture, so set it.
 				InstalledCSV:           "",
 				Template:               subTemplate,
 				SingleNamespace:        true,
 			}
 		)
 
-		cm.Namespace = oc.Namespace()
 		catsrc.Namespace = oc.Namespace()
 		sub.Namespace = oc.Namespace()
 		sub.CatalogSourceNamespace = catsrc.Namespace
 		og.Namespace = oc.Namespace()
-		g.By("Create cm")
-		cm.Create(oc, itName, dr)
+		g.By("Build the FBC catalog image carrying the namespace-configuration-operator bundle")
+		catsrc.Address = olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), catsrc.Name, ncFixture)
 
 		g.By("Create catalog source")
-		catsrc.Create(oc, itName, dr)
+		catsrc.CreateWithCheck(oc, itName, dr)
 
 		g.By("Create og")
 		og.Create(oc, itName, dr)
