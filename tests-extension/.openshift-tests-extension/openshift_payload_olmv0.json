@@ -2766,24 +2766,6 @@
     }
   },
   {
-    "name": "[sig-operator][Jira:OLM] OLMv0 opm should PolarionID:34016-[OTP]opm can prune operators from catalog",
-    "originalName": "[sig-operator][Jira:OLM] OLMv0 opm should PolarionID:34016-opm can prune operators from catalog",
-    "labels": {
-      "Extended": {},
-      "NonHyperShiftHOST": {},
-      "opm": {},
-      "original-name:[sig-operator][Jira:OLM] OLMv0 opm should PolarionID:34016-opm can prune operators from catalog": {}
-    },
-    "resources": {
-      "isolation": {}
-    },
-    "source": "openshift:payload:olmv0",
-    "lifecycle": "blocking",
-    "environmentSelector": {
-      "exclude": "topology==\"External\""
-    }
-  },
-  {
     "name": "[sig-operator][Jira:OLM] OLMv0 opm should PolarionID:54168-[OTP][Skipped:Disconnected] opm support '--use-http' global flag",
     "originalName": "[sig-operator][Jira:OLM] OLMv0 opm should PolarionID:54168-[Skipped:Disconnected] opm support '--use-http' global flag",
     "labels": {
