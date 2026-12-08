@@ -257,3 +257,5 @@ replace (
 )
 
 exclude sigs.k8s.io/controller-tools v0.23.0
+
+replace k8s.io/client-go => ./patched-modules/k8s.io/client-go
