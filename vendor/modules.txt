@@ -1743,7 +1743,7 @@ k8s.io/apiserver/plugin/pkg/authorizer/webhook/metrics
 # k8s.io/cli-runtime v0.33.2
 ## explicit; go 1.24.0
 k8s.io/cli-runtime/pkg/printers
-# k8s.io/client-go v0.34.2
+# k8s.io/client-go v0.34.2 => ./patched-modules/k8s.io/client-go
 ## explicit; go 1.24.0
 k8s.io/client-go/applyconfigurations
 k8s.io/client-go/applyconfigurations/admissionregistration/v1
@@ -2361,3 +2361,4 @@ sigs.k8s.io/yaml
 # github.com/operator-framework/operator-registry => ./staging/operator-registry
 # golang.org/x/net => github.com/openshift-sustaining/net v0.50.0-sec.3
 # github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.19.2-sec.1
+# k8s.io/client-go => ./patched-modules/k8s.io/client-go
