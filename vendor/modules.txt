@@ -532,8 +532,8 @@ github.com/json-iterator/go
 ## explicit; go 1.18
 github.com/kisielk/errcheck
 github.com/kisielk/errcheck/errcheck
-# github.com/klauspost/compress v1.18.0
-## explicit; go 1.22
+# github.com/klauspost/compress v1.18.0 => github.com/openshift-sustaining/compress v1.19.2-sec.1
+## explicit; go 1.24
 github.com/klauspost/compress
 github.com/klauspost/compress/flate
 github.com/klauspost/compress/fse
@@ -2344,3 +2344,4 @@ sigs.k8s.io/yaml/goyaml.v2
 # sigs.k8s.io/structured-merge-diff => sigs.k8s.io/structured-merge-diff v1.0.1-0.20191108220359-b1b620dd3f06
 # golang.org/x/net => github.com/openshift-sustaining/net v0.50.0-sec.3
 # k8s.io/client-go => ./patched-modules/k8s.io/client-go
+# github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.19.2-sec.1
