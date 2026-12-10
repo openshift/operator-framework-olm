@@ -407,18 +407,8 @@ func (a *Operator) ensureProvidedAPIClusterRole(namePrefix, suffix string, verbs
 	}
 	clusterRole := &rbacv1.ClusterRole{
 		ObjectMeta: metav1.ObjectMeta{
-<<<<<<< HEAD
-			Name: namePrefix + suffix,
-			Labels: map[string]string{
-				// Matches aggregation rules on the bootstrap ClusterRoles.
-				// https://github.com/kubernetes/kubernetes/blob/61847eab61788fb0543b4cf147773c9da646ed2f/plugin/pkg/auth/authorizer/rbac/bootstrappolicy/policy.go#L232
-				fmt.Sprintf("rbac.authorization.k8s.io/aggregate-to-%s", suffix): "true",
-				aggregationLabel: "true",
-			},
-=======
 			Name:            namePrefix + suffix,
 			Labels:          roleLabels,
->>>>>>> ce7d3b138 ([CARRY]: staging/*/go.mod: replace github.com/operator-framework/* => ./staging/*)
 			OwnerReferences: []metav1.OwnerReference{ownerutil.NonBlockingOwner(api)},
 		},
 		Rules: []rbacv1.PolicyRule{{Verbs: verbs, APIGroups: []string{group}, Resources: []string{resource}, ResourceNames: resourceNames}},
