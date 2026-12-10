@@ -207,3 +207,5 @@ require (
 )
 
 replace github.com/operator-framework/api => ../api
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.18.4-sec.1
