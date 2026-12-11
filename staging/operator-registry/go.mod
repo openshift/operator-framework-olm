@@ -187,3 +187,5 @@ require (
 replace github.com/docker/distribution => github.com/docker/distribution v0.0.0-20191216044856-a8371794149d
 
 replace github.com/operator-framework/api => ../api
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.17.9-sec.1
