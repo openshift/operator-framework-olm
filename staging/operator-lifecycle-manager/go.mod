@@ -267,3 +267,8 @@ replace (
 
 // downstream only
 require github.com/openshift/cluster-policy-controller v0.0.0-20220825134653-523e4104074f
+
+replace (
+	github.com/operator-framework/api => ../api
+	github.com/operator-framework/operator-registry => ../operator-registry
+)
