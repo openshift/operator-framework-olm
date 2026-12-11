@@ -5144,7 +5144,7 @@ func TestSyncOperatorGroups(t *testing.T) {
 
 			for namespace, objects := range tt.final.objects {
 				var foundErr error
-				err = wait.PollUntilContextTimeout(ctx, tick, timeout, true, func(ctx context.Context) (bool, error) {
+				err = wait.PollImmediateWithContext(ctx, tick, timeout, func(ctx context.Context) (bool, error) {
 					foundErr = CheckObjectsInNamespace(t, op.opClient, op.client, namespace, objects)
 					return foundErr == nil, nil
 				})
