@@ -4,14 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	utilerrors "k8s.io/apimachinery/pkg/util/errors"
-	"k8s.io/apimachinery/pkg/util/sets"
-
 	operatorsv1 "github.com/operator-framework/api/pkg/operators/v1"
 	"github.com/operator-framework/api/pkg/operators/v1alpha1"
 	opregistry "github.com/operator-framework/operator-registry/pkg/registry"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	utilerrors "k8s.io/apimachinery/pkg/util/errors"
 )
 
 // roleAggregationPolicy is the internal form of the OlmConfig roleAggregation
@@ -21,7 +19,16 @@ type roleAggregationPolicy struct {
 	disabled bool
 	// enabledAPIs are the apis (group+kind) that stay aggregated while
 	// aggregation is disabled. Matching is version-independent.
-	enabledAPIs sets.Set[operatorsv1.GroupKind]
+	enabledAPIs map[operatorsv1.GroupKind]struct{}
+}
+
+// enabledAPIsSet converts the enableAPIs allowlist into a set for O(1) lookups.
+func enabledAPIsSet(groupKinds []operatorsv1.GroupKind) map[operatorsv1.GroupKind]struct{} {
+	out := make(map[operatorsv1.GroupKind]struct{}, len(groupKinds))
+	for _, gk := range groupKinds {
+		out[gk] = struct{}{}
+	}
+	return out
 }
 
 // newRoleAggregationPolicy converts an OlmConfig's roleAggregation feature
@@ -35,7 +42,7 @@ func newRoleAggregationPolicy(config *operatorsv1.OLMConfig) roleAggregationPoli
 	roleAggregation := config.Spec.Features.RoleAggregation
 	return roleAggregationPolicy{
 		disabled:    roleAggregation.Disable,
-		enabledAPIs: sets.New(roleAggregation.EnableAPIs...),
+		enabledAPIs: enabledAPIsSet(roleAggregation.EnableAPIs),
 	}
 }
 
@@ -45,7 +52,8 @@ func (p roleAggregationPolicy) isEnabledFor(group, kind string) bool {
 	if !p.disabled {
 		return true
 	}
-	return p.enabledAPIs.Has(operatorsv1.GroupKind{Group: group, Kind: kind})
+	_, ok := p.enabledAPIs[operatorsv1.GroupKind{Group: group, Kind: kind}]
+	return ok
 }
 
 // roleAggregationPolicy reads the OlmConfig singleton from the informer
