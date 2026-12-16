@@ -2,6 +2,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: localvolumedevicelinks.local.storage.openshift.io-v1-edit
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
 rules:
 - verbs:
   - create
