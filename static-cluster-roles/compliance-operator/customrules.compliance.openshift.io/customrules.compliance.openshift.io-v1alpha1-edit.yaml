@@ -2,8 +2,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: customrules.compliance.openshift.io-v1alpha1-edit
-  labels:
-    compliance.openshift.io/aggregate-to-admin: "indeterminate"
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
 rules:
 - verbs:
   - create
