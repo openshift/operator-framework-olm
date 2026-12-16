@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: clusterstaticentries.spire.spiffe.io-v1alpha1-view
+rules:
+- verbs:
+  - get
+  - list
+  - watch
+  apiGroups:
+  - spire.spiffe.io
+  resources:
+  - clusterstaticentries

@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: imagemanifestvulns.secscan.quay.redhat.com-v1alpha1-view
+rules:
+- verbs:
+  - get
+  - list
+  - watch
+  apiGroups:
+  - secscan.quay.redhat.com
+  resources:
+  - imagemanifestvulns

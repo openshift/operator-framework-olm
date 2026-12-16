@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: automationportals.automationportal.aap.redhat.com-v1alpha1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - automationportal.aap.redhat.com
+  resources:
+  - automationportals

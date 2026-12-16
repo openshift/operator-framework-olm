@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: nodeobservabilities.nodeobservability.olm.openshift.io-v1alpha2-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - nodeobservability.olm.openshift.io
+  resources:
+  - nodeobservabilities

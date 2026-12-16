@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: syndesises.syndesis.io-v1beta3-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - syndesis.io
+  resources:
+  - syndesises

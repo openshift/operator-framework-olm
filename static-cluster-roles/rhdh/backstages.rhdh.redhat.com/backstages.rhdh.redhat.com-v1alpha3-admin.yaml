@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: backstages.rhdh.redhat.com-v1alpha3-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - rhdh.redhat.com
+  resources:
+  - backstages

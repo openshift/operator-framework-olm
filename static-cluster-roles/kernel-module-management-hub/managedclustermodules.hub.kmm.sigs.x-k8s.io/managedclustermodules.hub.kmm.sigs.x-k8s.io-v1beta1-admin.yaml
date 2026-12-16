@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: managedclustermodules.hub.kmm.sigs.x-k8s.io-v1beta1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - hub.kmm.sigs.x-k8s.io
+  resources:
+  - managedclustermodules

@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: storagebasedremediations.medik8s.medik8s.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - medik8s.medik8s.io
+  resources:
+  - storagebasedremediations

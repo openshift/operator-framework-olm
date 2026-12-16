@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: configs.bpfman.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - bpfman.io
+  resources:
+  - configs

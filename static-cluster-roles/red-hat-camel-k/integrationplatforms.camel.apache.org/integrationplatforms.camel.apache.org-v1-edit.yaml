@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: integrationplatforms.camel.apache.org-v1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - camel.apache.org
+  resources:
+  - integrationplatforms

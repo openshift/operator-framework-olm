@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kialis.kiali.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - kiali.io
+  resources:
+  - kialis

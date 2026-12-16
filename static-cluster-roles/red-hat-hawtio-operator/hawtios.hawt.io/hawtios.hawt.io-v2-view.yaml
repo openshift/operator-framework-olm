@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: hawtios.hawt.io-v2-view
+rules:
+- verbs:
+  - get
+  - list
+  - watch
+  apiGroups:
+  - hawt.io
+  resources:
+  - hawtios

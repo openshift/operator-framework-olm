@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ansibleautomationplatformmetrics.platform.ansible.com-v1alpha1-view
+rules:
+- verbs:
+  - get
+  - list
+  - watch
+  apiGroups:
+  - platform.ansible.com
+  resources:
+  - ansibleautomationplatformmetrics

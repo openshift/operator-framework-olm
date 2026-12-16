@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: addressspaceplans.admin.enmasse.io-v1beta2-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - admin.enmasse.io
+  resources:
+  - addressspaceplans

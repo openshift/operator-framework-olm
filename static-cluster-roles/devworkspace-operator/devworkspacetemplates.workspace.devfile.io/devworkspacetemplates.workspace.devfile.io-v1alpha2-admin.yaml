@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: devworkspacetemplates.workspace.devfile.io-v1alpha2-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - workspace.devfile.io
+  resources:
+  - devworkspacetemplates

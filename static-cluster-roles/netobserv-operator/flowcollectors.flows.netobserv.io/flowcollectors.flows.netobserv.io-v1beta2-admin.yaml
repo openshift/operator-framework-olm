@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flowcollectors.flows.netobserv.io-v1beta2-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - flows.netobserv.io
+  resources:
+  - flowcollectors

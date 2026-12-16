@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: authconfigs.authorino.kuadrant.io-v1beta1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - authorino.kuadrant.io
+  resources:
+  - authconfigs

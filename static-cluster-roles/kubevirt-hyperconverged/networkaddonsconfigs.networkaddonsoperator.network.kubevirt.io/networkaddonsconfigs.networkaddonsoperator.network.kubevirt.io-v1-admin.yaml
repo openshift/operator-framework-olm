@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: networkaddonsconfigs.networkaddonsoperator.network.kubevirt.io-v1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - networkaddonsoperator.network.kubevirt.io
+  resources:
+  - networkaddonsconfigs

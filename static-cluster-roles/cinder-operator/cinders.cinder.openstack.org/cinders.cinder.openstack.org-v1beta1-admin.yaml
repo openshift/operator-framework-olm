@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cinders.cinder.openstack.org-v1beta1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - cinder.openstack.org
+  resources:
+  - cinders

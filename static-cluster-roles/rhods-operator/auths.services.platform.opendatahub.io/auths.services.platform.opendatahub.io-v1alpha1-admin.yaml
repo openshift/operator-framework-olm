@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: auths.services.platform.opendatahub.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - services.platform.opendatahub.io
+  resources:
+  - auths

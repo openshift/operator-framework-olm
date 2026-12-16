@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: replicationdestinations.volsync.backube-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - volsync.backube
+  resources:
+  - replicationdestinations

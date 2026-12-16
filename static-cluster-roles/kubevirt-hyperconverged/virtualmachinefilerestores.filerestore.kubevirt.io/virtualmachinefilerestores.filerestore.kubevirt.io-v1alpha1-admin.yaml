@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: virtualmachinefilerestores.filerestore.kubevirt.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - filerestore.kubevirt.io
+  resources:
+  - virtualmachinefilerestores

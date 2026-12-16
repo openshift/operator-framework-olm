@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ssps.ssp.kubevirt.io-v1beta3-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - ssp.kubevirt.io
+  resources:
+  - ssps

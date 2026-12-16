@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: moduleimagesconfigs.kmm.sigs.x-k8s.io-v1beta1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - kmm.sigs.x-k8s.io
+  resources:
+  - moduleimagesconfigs

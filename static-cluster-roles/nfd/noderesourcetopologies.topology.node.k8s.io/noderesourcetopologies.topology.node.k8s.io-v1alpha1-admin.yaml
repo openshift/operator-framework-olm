@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: noderesourcetopologies.topology.node.k8s.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - topology.node.k8s.io
+  resources:
+  - noderesourcetopologies

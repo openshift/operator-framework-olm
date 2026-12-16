@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: camelcatalogs.camel.apache.org-v1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - camel.apache.org
+  resources:
+  - camelcatalogs
