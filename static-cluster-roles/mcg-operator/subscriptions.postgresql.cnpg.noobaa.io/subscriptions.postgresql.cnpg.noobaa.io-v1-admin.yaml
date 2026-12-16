@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: subscriptions.postgresql.cnpg.noobaa.io-v1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - postgresql.cnpg.noobaa.io
+  resources:
+  - subscriptions

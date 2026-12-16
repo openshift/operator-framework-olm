@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certificaterequestpolicies.policy.cert-manager.io-v1alpha1-view
+rules:
+- verbs:
+  - get
+  - list
+  - watch
+  apiGroups:
+  - policy.cert-manager.io
+  resources:
+  - certificaterequestpolicies

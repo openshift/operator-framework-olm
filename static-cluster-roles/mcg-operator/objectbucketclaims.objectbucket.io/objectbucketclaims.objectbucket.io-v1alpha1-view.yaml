@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: objectbucketclaims.objectbucket.io-v1alpha1-view
+rules:
+- verbs:
+  - get
+  - list
+  - watch
+  apiGroups:
+  - objectbucket.io
+  resources:
+  - objectbucketclaims

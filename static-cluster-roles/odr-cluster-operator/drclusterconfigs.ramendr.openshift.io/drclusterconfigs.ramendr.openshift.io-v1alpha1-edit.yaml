@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: drclusterconfigs.ramendr.openshift.io-v1alpha1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - ramendr.openshift.io
+  resources:
+  - drclusterconfigs

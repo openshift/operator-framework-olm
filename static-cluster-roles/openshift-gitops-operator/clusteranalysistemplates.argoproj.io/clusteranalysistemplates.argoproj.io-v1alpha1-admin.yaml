@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: clusteranalysistemplates.argoproj.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - argoproj.io
+  resources:
+  - clusteranalysistemplates

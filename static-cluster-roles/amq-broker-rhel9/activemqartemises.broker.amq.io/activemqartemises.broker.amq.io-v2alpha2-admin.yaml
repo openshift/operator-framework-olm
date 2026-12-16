@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: activemqartemises.broker.amq.io-v2alpha2-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - broker.amq.io
+  resources:
+  - activemqartemises

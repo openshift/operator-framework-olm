@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tufs.rhtas.redhat.com-v1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - rhtas.redhat.com
+  resources:
+  - tufs

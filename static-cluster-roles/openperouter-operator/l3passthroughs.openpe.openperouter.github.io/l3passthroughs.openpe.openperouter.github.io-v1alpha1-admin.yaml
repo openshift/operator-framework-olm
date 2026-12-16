@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: l3passthroughs.openpe.openperouter.github.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - openpe.openperouter.github.io
+  resources:
+  - l3passthroughs

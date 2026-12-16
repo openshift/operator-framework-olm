@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: discoveryservicecertificates.operator.marin3r.3scale.net-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - operator.marin3r.3scale.net
+  resources:
+  - discoveryservicecertificates

@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: virtualservices.networking.istio.io-v1alpha3-view
+rules:
+- verbs:
+  - get
+  - list
+  - watch
+  apiGroups:
+  - networking.istio.io
+  resources:
+  - virtualservices

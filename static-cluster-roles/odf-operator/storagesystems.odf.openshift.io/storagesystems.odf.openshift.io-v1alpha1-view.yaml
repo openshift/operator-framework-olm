@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: storagesystems.odf.openshift.io-v1alpha1-view
+rules:
+- verbs:
+  - get
+  - list
+  - watch
+  apiGroups:
+  - odf.openshift.io
+  resources:
+  - storagesystems

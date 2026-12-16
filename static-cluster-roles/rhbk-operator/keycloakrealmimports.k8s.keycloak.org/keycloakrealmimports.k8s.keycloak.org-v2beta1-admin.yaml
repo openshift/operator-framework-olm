@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: keycloakrealmimports.k8s.keycloak.org-v2beta1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - k8s.keycloak.org
+  resources:
+  - keycloakrealmimports

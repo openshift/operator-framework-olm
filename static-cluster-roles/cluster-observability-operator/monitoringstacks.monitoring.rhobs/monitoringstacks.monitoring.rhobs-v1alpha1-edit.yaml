@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: monitoringstacks.monitoring.rhobs-v1alpha1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - monitoring.rhobs
+  resources:
+  - monitoringstacks

@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: shipwrightbuilds.operator.shipwright.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - operator.shipwright.io
+  resources:
+  - shipwrightbuilds

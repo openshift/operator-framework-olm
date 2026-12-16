@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: brokeredinfraconfigs.admin.enmasse.io-v1beta1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - admin.enmasse.io
+  resources:
+  - brokeredinfraconfigs

@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: smartgateways.smartgateway.infra.watch-v2-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - smartgateway.infra.watch
+  resources:
+  - smartgateways

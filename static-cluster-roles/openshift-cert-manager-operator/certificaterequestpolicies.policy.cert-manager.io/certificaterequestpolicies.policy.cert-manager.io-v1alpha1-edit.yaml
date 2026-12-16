@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: certificaterequestpolicies.policy.cert-manager.io-v1alpha1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - policy.cert-manager.io
+  resources:
+  - certificaterequestpolicies

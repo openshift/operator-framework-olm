@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: provisioningrequests.o2ims.provisioning.oran.org-v1alpha1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - o2ims.provisioning.oran.org
+  resources:
+  - provisioningrequests

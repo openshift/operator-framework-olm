@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: servicemeshcontrolplanes.maistra.io-v2-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - maistra.io
+  resources:
+  - servicemeshcontrolplanes

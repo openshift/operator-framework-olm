@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pflacpmonitors.pfstatusrelay.openshift.io-v1alpha1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - pfstatusrelay.openshift.io
+  resources:
+  - pflacpmonitors

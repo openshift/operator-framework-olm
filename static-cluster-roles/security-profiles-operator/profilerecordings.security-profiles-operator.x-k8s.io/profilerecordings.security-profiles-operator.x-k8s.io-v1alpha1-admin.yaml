@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: profilerecordings.security-profiles-operator.x-k8s.io-v1alpha1-admin
+rules:
+- verbs:
+  - "*"
+  apiGroups:
+  - security-profiles-operator.x-k8s.io
+  resources:
+  - profilerecordings
