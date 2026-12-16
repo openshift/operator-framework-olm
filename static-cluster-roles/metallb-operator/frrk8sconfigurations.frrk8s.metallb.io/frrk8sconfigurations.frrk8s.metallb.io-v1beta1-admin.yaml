@@ -2,6 +2,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: frrk8sconfigurations.frrk8s.metallb.io-v1beta1-admin
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
 rules:
 - verbs:
   - "*"
