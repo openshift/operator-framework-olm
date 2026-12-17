@@ -52,6 +52,7 @@ For each ClusterRole for a namespace scoped CRD, we must decide on Safe or Escal
    3. Include the source links used to justify the decision to make it Escalating.
 6. If Safe
    1. Produce a list of all fields on the custom resource, explain what they do, include source links used to justify the decision.
+7. The markdown file should be called escalation-assessment.md and should be placed in the directory of the package being assessed.
 
 # ClusterRole Modification
 For Safe ClusterRoles
@@ -64,4 +65,15 @@ For Escalating ClusterRoles
 
 # PR Description
 In the PR description lead with the operator repo link, operand repo link, the summary table from the markdown,
-and any conflicts between opinions of the operator, operand, and source code.
+and any conflicts between opinions of the operator, operand, and source code. The next section should include a table
+with the validation criteria below and whether the PR meets it. Finally, the contents of the escalation-assessment.md file 
+should be appended.
+
+# Validation Criteria
+
+The PRs must meet the following criteria:
+
+1. All changes are made to in the directory corresponding to the package being assessed. No changes files in directories corresponding to other packages unless multiple packages contain the same CRD. In this case, all overlapping ClusterRoles must have the same contents across the packages AND this must be called out in the PR description.
+2. All ClusterRoles in the package directory **must** be annotated with the `security.openshift.io/namespace-escalation` annotation. The value of the annotation **must** be one of: "Escalating" or "Safe".
+3. All ClusterRoles **must** have **at most** one `rbac.authorization.k8s.io/aggregate-to-<role>` label. And <role> **must** correspont to the role component in the ClusteRole's name. For instance, if the label should be applied to a ClusterRole called `proxyconfigpromotes.capabilities.3scale.net-v1beta1-edit.yaml` the only valid label is `rbac.authorization.k8s.io/aggregate-to-edit: "true"`. It must not be either `rbac.authorization.k8s.io/aggregate-to-admin: "true"` or `rbac.authorization.k8s.io/aggregate-to-view: "true"`.
+4. The escalation-assessment.md file **must** exist in the directory corresponding to the package under assessment.
