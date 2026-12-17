@@ -1,6 +1,8 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
   name: nodeobservabilityruns.nodeobservability.olm.openshift.io-v1alpha2-admin
 rules:
 - verbs:

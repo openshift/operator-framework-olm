@@ -1,6 +1,8 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
   name: storagebasedremediations.storage-based-remediation.medik8s.io-v1alpha1-admin
 rules:
 - verbs:
