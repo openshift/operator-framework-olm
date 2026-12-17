@@ -2,6 +2,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: apimanagerbackups.apps.3scale.net-v1alpha1-admin
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
 rules:
 - verbs:
   - "*"
