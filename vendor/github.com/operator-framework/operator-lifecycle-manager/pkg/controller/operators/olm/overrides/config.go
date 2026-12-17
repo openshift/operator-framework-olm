@@ -24,6 +24,22 @@ func (o *operatorConfig) GetConfigOverrides(ownerCSV ownerutil.Owner) (envVarOve
 	}
 
 	owner := findOwner(list, ownerCSV)
+	// InstalledCSV may already name the new CSV. If exactly one such CSV
+	// replaces ownerCSV, that Subscription still owns the Deployment.
+	resolvedByReplaces := false
+	if owner == nil {
+		matches := findOwnersByReplaces(list, ownerCSV, o.lister)
+		switch len(matches) {
+		case 1:
+			owner = matches[0]
+			resolvedByReplaces = true
+		default:
+			if len(matches) > 1 {
+				o.logger.Warnf("csv=%s/%s is replaced by %d installed CSVs; not applying spec.config from an ambiguous subscription", ownerCSV.GetNamespace(), ownerCSV.GetName(), len(matches))
+			}
+		}
+	}
+
 	if owner == nil {
 		o.logger.Debugf("failed to get the owner subscription csv=%s", ownerCSV.GetName())
 		return
@@ -32,6 +48,10 @@ func (o *operatorConfig) GetConfigOverrides(ownerCSV ownerutil.Owner) (envVarOve
 	if owner.Spec.Config == nil {
 		// No overrides
 		return
+	}
+
+	if resolvedByReplaces {
+		o.logger.Warnf("subscription %s/%s owns csv=%s because installedCSV=%s replaces it; applying spec.config", owner.GetNamespace(), owner.GetName(), ownerCSV.GetName(), owner.Status.InstalledCSV)
 	}
 
 	envVarOverrides = owner.Spec.Config.Env
@@ -56,4 +76,25 @@ func findOwner(list []*v1alpha1.Subscription, ownerCSV ownerutil.Owner) *v1alpha
 	}
 
 	return nil
+}
+
+// findOwnersByReplaces returns every Subscription whose installed CSV replaces
+// ownerCSV in one step: spec.replaces equals ownerCSV's name.
+func findOwnersByReplaces(list []*v1alpha1.Subscription, ownerCSV ownerutil.Owner, lister operatorlister.OperatorLister) []*v1alpha1.Subscription {
+	csvLister := lister.OperatorsV1alpha1().ClusterServiceVersionLister()
+	var matches []*v1alpha1.Subscription
+	for i := range list {
+		sub := list[i]
+		if sub.Status.InstalledCSV == "" {
+			continue
+		}
+		installedCSV, err := csvLister.ClusterServiceVersions(ownerCSV.GetNamespace()).Get(sub.Status.InstalledCSV)
+		if err != nil {
+			continue
+		}
+		if installedCSV.Spec.Replaces == ownerCSV.GetName() {
+			matches = append(matches, sub)
+		}
+	}
+	return matches
 }
