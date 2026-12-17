@@ -1,6 +1,8 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
   name: l2advertisements.metallb.io-v1beta1-admin
 rules:
 - verbs:
