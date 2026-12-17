@@ -808,10 +808,7 @@ github.com/operator-framework/operator-lifecycle-manager/pkg/package-server/stor
 github.com/operator-framework/operator-lifecycle-manager/pkg/package-server/version
 github.com/operator-framework/operator-lifecycle-manager/pkg/version
 github.com/operator-framework/operator-lifecycle-manager/util/cpb
-# github.com/operator-framework/operator-registry v1.74.0 => ./staging/operator-registry
-## explicit; go 1.26.5
-github.com/operator-framework/operator-registry/cmd/opm
-# github.com/operator-framework/operator-registry/v2 v2.0.0-alpha-3
+# github.com/operator-framework/operator-registry/v2 v2.0.0-alpha-3 => ./staging/operator-registry
 ## explicit; go 1.26.5
 github.com/operator-framework/operator-registry/v2/alpha/action
 github.com/operator-framework/operator-registry/v2/alpha/action/migrations
@@ -824,6 +821,7 @@ github.com/operator-framework/operator-registry/v2/alpha/template/basic
 github.com/operator-framework/operator-registry/v2/alpha/template/converter
 github.com/operator-framework/operator-registry/v2/alpha/template/semver
 github.com/operator-framework/operator-registry/v2/alpha/template/substitutes
+github.com/operator-framework/operator-registry/v2/cmd/opm
 github.com/operator-framework/operator-registry/v2/cmd/opm/alpha
 github.com/operator-framework/operator-registry/v2/cmd/opm/alpha/bundle
 github.com/operator-framework/operator-registry/v2/cmd/opm/alpha/convert-template
@@ -2465,5 +2463,5 @@ sigs.k8s.io/structured-merge-diff/v6/value
 sigs.k8s.io/yaml
 # github.com/operator-framework/api => ./staging/api
 # github.com/operator-framework/operator-lifecycle-manager => ./staging/operator-lifecycle-manager
-# github.com/operator-framework/operator-registry => ./staging/operator-registry
+# github.com/operator-framework/operator-registry/v2 => ./staging/operator-registry
 # k8s.io/client-go => ./patched-modules/k8s.io/client-go
