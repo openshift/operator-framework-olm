@@ -2,8 +2,10 @@ package specs
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -178,26 +180,81 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 			e2e.Logf("Route %s created with host: %s", route.routeName, routeHost)
 		}
 
-		g.By("3) Verify TLS 1.2 connection works with Intermediate profile (should NOT contain NONE)")
+		// Load the client certificate before probing because marketplace metrics
+		// requires mutual TLS even when only negotiating a protocol and cipher.
+		g.By("Load the marketplace metrics client certificate")
+		oc.NotShowInfo()
+		clientCert, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.crt}").Output()
+		oc.SetShowInfo()
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to read tls.crt from metrics-client-certs secret")
+		o.Expect(clientCert).NotTo(o.BeEmpty(), "tls.crt in metrics-client-certs secret was empty")
+
+		oc.NotShowInfo()
+		clientKey, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.key}").Output()
+		oc.SetShowInfo()
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to read tls.key from metrics-client-certs secret")
+		o.Expect(clientKey).NotTo(o.BeEmpty(), "tls.key in metrics-client-certs secret was empty")
+
+		certData, err := base64.StdEncoding.DecodeString(clientCert)
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to decode tls.crt from metrics-client-certs secret")
+		keyData, err := base64.StdEncoding.DecodeString(clientKey)
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to decode tls.key from metrics-client-certs secret")
+		marketplaceClientCertificate, err := tls.X509KeyPair(certData, keyData)
+		o.Expect(err).NotTo(o.HaveOccurred(), "failed to parse metrics-client-certs TLS key pair")
+
+		clientCertificateForRoute := func(route routeInfo) *tls.Certificate {
+			if route.routeName == "marketplace-metrics" {
+				return &marketplaceClientCertificate
+			}
+			return nil
+		}
+
+		g.By("3) Wait for each route to negotiate TLS 1.2 with an Intermediate profile cipher")
+		const (
+			routeTLSReadyInterval = 5 * time.Second
+			routeTLSReadyTimeout  = 2 * time.Minute
+			tlsProbeTimeout       = 15 * time.Second
+		)
+		intermediateTLS12, err := intermediateTLS12Profile()
+		o.Expect(err).NotTo(o.HaveOccurred())
+
 		for i, routeHost := range routeHosts {
-			e2e.Logf("Testing TLS 1.2 connection to route: %s", routeHost)
-			opensslCmd := fmt.Sprintf("echo | openssl s_client -connect %s:443 -tls1_2 2>&1 | grep -E 'Protocol|Cipher'", routeHost)
-			output, err := exec.Command("bash", "-c", opensslCmd).CombinedOutput()
+			e2e.Logf("Waiting up to %s for TLS 1.2 readiness on route %s (%s)", routeTLSReadyTimeout, routes[i].routeName, routeHost)
+			var (
+				attempts       int
+				lastState      tls.ConnectionState
+				lastProbeErr   error
+				lastProfileErr error
+			)
+			err := wait.PollUntilContextTimeout(context.TODO(), routeTLSReadyInterval, routeTLSReadyTimeout, true, func(ctx context.Context) (bool, error) {
+				attempts++
+				lastProfileErr = nil
+				lastState, lastProbeErr = probeTLSConnection(
+					ctx,
+					net.JoinHostPort(routeHost, "443"),
+					routeHost,
+					tls.VersionTLS12,
+					tls.VersionTLS12,
+					intermediateTLS12.ids,
+					clientCertificateForRoute(routes[i]),
+					tlsProbeTimeout,
+				)
+				if lastProbeErr != nil {
+					e2e.Logf("TLS 1.2 probe attempt %d for route %s is not ready: %v", attempts, routes[i].routeName, lastProbeErr)
+					return false, nil
+				}
+				lastProfileErr = validateIntermediateTLS12(lastState, intermediateTLS12)
+				if lastProfileErr != nil {
+					e2e.Logf("TLS 1.2 probe attempt %d for route %s negotiated an unexpected connection: %v; %s", attempts, routes[i].routeName, lastProfileErr, tlsConnectionSummary(lastState))
+					return false, nil
+				}
+				return true, nil
+			})
 			if err != nil {
-				e2e.Logf("openssl command error (may be expected): %v", err)
+				e2e.Failf("TLS 1.2 readiness check for route %s (%s) failed after %d attempts over %s: %v; last probe error: %v; last profile error: %v; last TLS state: %s",
+					routes[i].routeName, routeHost, attempts, routeTLSReadyTimeout, err, lastProbeErr, lastProfileErr, tlsConnectionSummary(lastState))
 			}
-			outputStr := string(output)
-
-			// Verify we got valid TLS output - should contain Protocol or Cipher information
-			if len(outputStr) == 0 || (!strings.Contains(outputStr, "Protocol") && !strings.Contains(outputStr, "Cipher")) {
-				e2e.Failf("TLS 1.2 check for %s returned empty or unexpected output: %s", routes[i].routeName, outputStr)
-			}
-
-			// With Intermediate profile, TLS 1.2 should work - should NOT contain "(NONE)"
-			if strings.Contains(outputStr, "(NONE)") {
-				e2e.Failf("TLS 1.2 connection to %s failed unexpectedly with Intermediate profile", routes[i].routeName)
-			}
-			e2e.Logf("TLS 1.2 connection to %s works correctly with Intermediate profile", routes[i].routeName)
+			e2e.Logf("TLS 1.2 connection to %s works correctly with Intermediate profile: %s", routes[i].routeName, tlsConnectionSummary(lastState))
 		}
 
 		g.By("4) Update TLS configuration to Modern profile")
@@ -270,20 +327,25 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 			g.By("Verify TLS 1.2 connection succeeds after restore")
 			for i, routeHost := range routeHosts {
 				e2e.Logf("Testing TLS 1.2 connection to route after restore: %s", routeHost)
-				opensslCmd := fmt.Sprintf("echo | openssl s_client -connect %s:443 -tls1_2 2>&1", routeHost)
-				output, cmdErr := exec.Command("bash", "-c", opensslCmd).Output()
-				if cmdErr != nil {
-					e2e.Logf("openssl command error for %s: %v", routes[i].routeName, cmdErr)
+				state, probeErr := probeTLSConnection(
+					context.TODO(),
+					net.JoinHostPort(routeHost, "443"),
+					routeHost,
+					tls.VersionTLS12,
+					tls.VersionTLS12,
+					intermediateTLS12.ids,
+					clientCertificateForRoute(routes[i]),
+					tlsProbeTimeout,
+				)
+				if probeErr != nil {
+					e2e.Logf("Warning: TLS 1.2 probe for %s failed after restore: %v", routes[i].routeName, probeErr)
 					continue
 				}
-				outputStr := string(output)
-
-				// Verify TLS 1.2 connection succeeds - should contain "New", "TLSv1.2", and "Protocol  : TLSv1.2"
-				if !strings.Contains(outputStr, "New") || !strings.Contains(outputStr, "TLSv1.2") {
-					e2e.Logf("Warning: TLS 1.2 connection to %s may not have been fully restored", routes[i].routeName)
-				} else {
-					e2e.Logf("TLS 1.2 connection to %s works correctly after restore", routes[i].routeName)
+				if profileErr := validateIntermediateTLS12(state, intermediateTLS12); profileErr != nil {
+					e2e.Logf("Warning: TLS 1.2 connection to %s is outside the restored Intermediate profile: %v; %s", routes[i].routeName, profileErr, tlsConnectionSummary(state))
+					continue
 				}
+				e2e.Logf("TLS 1.2 connection to %s works correctly after restore: %s", routes[i].routeName, tlsConnectionSummary(state))
 			}
 		}()
 
@@ -307,21 +369,60 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 		})
 		o.Expect(err).NotTo(o.HaveOccurred(), "TLS configuration did not propagate to deployments")
 
-		g.By("5) Verify TLS 1.2 connection fails with Modern profile (should contain NONE)")
+		g.By("5) Verify TLS 1.3 works and TLS 1.2 negotiation is rejected with Modern profile")
+		modernTLS12CipherIDs := supportedTLS12CipherIDs()
+		o.Expect(modernTLS12CipherIDs).NotTo(o.BeEmpty(), "no supported TLS 1.2 ciphers available for Modern profile probe")
 		for i, routeHost := range routeHosts {
-			e2e.Logf("Testing TLS 1.2 connection to route with Modern profile: %s", routeHost)
-			opensslCmd := fmt.Sprintf("echo | openssl s_client -connect %s:443 -tls1_2 2>&1 | grep -E 'Protocol|Cipher'", routeHost)
-			output, err := exec.Command("bash", "-c", opensslCmd).Output()
-			if err != nil {
-				e2e.Logf("openssl command error (expected with Modern profile): %v", err)
-			}
-			outputStr := string(output)
+			e2e.Logf("Waiting up to %s for Modern TLS readiness on route %s (%s)", routeTLSReadyTimeout, routes[i].routeName, routeHost)
+			var (
+				attempts       int
+				lastTLS13State tls.ConnectionState
+				lastTLS13Err   error
+				lastTLS12Err   error
+			)
+			err := wait.PollUntilContextTimeout(context.TODO(), routeTLSReadyInterval, routeTLSReadyTimeout, true, func(ctx context.Context) (bool, error) {
+				attempts++
+				lastTLS13State, lastTLS13Err = probeTLSConnection(
+					ctx,
+					net.JoinHostPort(routeHost, "443"),
+					routeHost,
+					tls.VersionTLS13,
+					tls.VersionTLS13,
+					nil,
+					clientCertificateForRoute(routes[i]),
+					tlsProbeTimeout,
+				)
+				if lastTLS13Err != nil {
+					lastTLS12Err = nil
+					e2e.Logf("TLS 1.3 probe attempt %d for route %s is not ready: %v", attempts, routes[i].routeName, lastTLS13Err)
+					return false, nil
+				}
 
-			// With Modern profile, TLS 1.2 should NOT work - should contain "(NONE)" indicating no cipher negotiated
-			if !strings.Contains(outputStr, "(NONE)") {
-				e2e.Failf("TLS 1.2 connection to %s should have failed with Modern profile but succeeded", routes[i].routeName)
+				_, lastTLS12Err = probeTLSConnection(
+					ctx,
+					net.JoinHostPort(routeHost, "443"),
+					routeHost,
+					tls.VersionTLS12,
+					tls.VersionTLS12,
+					modernTLS12CipherIDs,
+					clientCertificateForRoute(routes[i]),
+					tlsProbeTimeout,
+				)
+				if lastTLS12Err == nil {
+					e2e.Logf("TLS 1.2 probe attempt %d for route %s still succeeds; waiting for Modern profile", attempts, routes[i].routeName)
+					return false, nil
+				}
+				if !isTLSProtocolVersionRejection(lastTLS12Err) {
+					e2e.Logf("TLS 1.2 probe attempt %d for route %s did not receive a protocol-version alert, so it does not prove Modern rejection: %v", attempts, routes[i].routeName, lastTLS12Err)
+					return false, nil
+				}
+				return true, nil
+			})
+			if err != nil {
+				e2e.Failf("Modern TLS readiness check for route %s (%s) failed after %d attempts over %s: %v; last TLS 1.3 error: %v; last TLS 1.3 state: %s; last TLS 1.2 error: %v",
+					routes[i].routeName, routeHost, attempts, routeTLSReadyTimeout, err, lastTLS13Err, tlsConnectionSummary(lastTLS13State), lastTLS12Err)
 			}
-			e2e.Logf("TLS 1.2 connection to %s correctly rejected with Modern profile", routes[i].routeName)
+			e2e.Logf("TLS 1.3 connection to %s works (%s), and TLS 1.2 was rejected during handshake: %v", routes[i].routeName, tlsConnectionSummary(lastTLS13State), lastTLS12Err)
 		}
 
 		g.By("6) Get metrics using appropriate authentication method")
@@ -332,22 +433,8 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 		o.Expect(token).NotTo(o.BeEmpty())
 		e2e.Logf("Got prometheus-k8s token for OLM operator metrics")
 
-		// Get client certificates for marketplace metrics
-		// Use NotShowInfo() to avoid logging sensitive certificate data
-		g.By("Extract client certificates from metrics-client-certs secret")
-		oc.NotShowInfo()
-		clientCert, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.crt}").Output()
-		oc.SetShowInfo()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(clientCert).NotTo(o.BeEmpty())
-
-		oc.NotShowInfo()
-		clientKey, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("secret", "metrics-client-certs", "-n", "openshift-monitoring", "-o=jsonpath={.data.tls\\.key}").Output()
-		oc.SetShowInfo()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(clientKey).NotTo(o.BeEmpty())
-
-		// Decode and write certificates to temp files (sensitive data, not logged)
+		// Write the already-decoded certificates to temp files for curl
+		// (sensitive data, not logged).
 		// Use unique temp files to avoid collisions and reduce exposure risk
 		certTempFile, err := os.CreateTemp("", "metrics-client-*.crt")
 		o.Expect(err).NotTo(o.HaveOccurred())
@@ -363,16 +450,11 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 should", func() {
 			_ = os.Remove(keyFile)
 		}()
 
-		// Use base64 decoding directly without logging the content
-		certData, err := base64.StdEncoding.DecodeString(clientCert)
-		o.Expect(err).NotTo(o.HaveOccurred())
 		_, err = certTempFile.Write(certData)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		err = certTempFile.Close()
 		o.Expect(err).NotTo(o.HaveOccurred())
 
-		keyData, err := base64.StdEncoding.DecodeString(clientKey)
-		o.Expect(err).NotTo(o.HaveOccurred())
 		_, err = keyTempFile.Write(keyData)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		err = keyTempFile.Close()
