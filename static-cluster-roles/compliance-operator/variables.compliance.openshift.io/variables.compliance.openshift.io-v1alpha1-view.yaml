@@ -2,11 +2,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
+    security.openshift.io/namespace-escalation: "Escalating"
   name: variables.compliance.openshift.io-v1alpha1-view
 rules:
 - verbs:

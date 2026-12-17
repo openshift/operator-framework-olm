@@ -6,14 +6,14 @@
 | complianceremediations.compliance.openshift.io | [Escalating](#complianceremediations-edit) | [Escalating](#complianceremediations-view) |
 | compliancescans.compliance.openshift.io | [Escalating](#compliancescans-edit) | [Escalating](#compliancescans-view) |
 | compliancesuites.compliance.openshift.io | [Escalating](#compliancesuites-edit) | [Escalating](#compliancesuites-view) |
-| customrules.compliance.openshift.io | [Escalating](#customrules-edit) | [Safe](#customrules-view) |
-| profilebundles.compliance.openshift.io | [Escalating](#profilebundles-edit) | [Safe](#profilebundles-view) |
-| profiles.compliance.openshift.io | [Escalating](#profiles-edit) | [Safe](#profiles-view) |
-| rules.compliance.openshift.io | [Escalating](#rules-edit) | [Safe](#rules-view) |
-| scansettingbindings.compliance.openshift.io | [Escalating](#scansettingbindings-edit) | [Safe](#scansettingbindings-view) |
-| scansettings.compliance.openshift.io | [Escalating](#scansettings-edit) | [Safe](#scansettings-view) |
-| tailoredprofiles.compliance.openshift.io | [Escalating](#tailoredprofiles-edit) | [Safe](#tailoredprofiles-view) |
-| variables.compliance.openshift.io | [Escalating](#variables-edit) | [Safe](#variables-view) |
+| customrules.compliance.openshift.io | [Escalating](#customrules-edit) | [Escalating](#customrules-view) |
+| profilebundles.compliance.openshift.io | [Escalating](#profilebundles-edit) | [Escalating](#profilebundles-view) |
+| profiles.compliance.openshift.io | [Escalating](#profiles-edit) | [Escalating](#profiles-view) |
+| rules.compliance.openshift.io | [Escalating](#rules-edit) | [Escalating](#rules-view) |
+| scansettingbindings.compliance.openshift.io | [Escalating](#scansettingbindings-edit) | [Escalating](#scansettingbindings-view) |
+| scansettings.compliance.openshift.io | [Escalating](#scansettings-edit) | [Escalating](#scansettings-view) |
+| tailoredprofiles.compliance.openshift.io | [Escalating](#tailoredprofiles-edit) | [Escalating](#tailoredprofiles-view) |
+| variables.compliance.openshift.io | [Escalating](#variables-edit) | [Escalating](#variables-view) |
 
 Operator repository: [ComplianceAsCode/compliance-operator](https://github.com/ComplianceAsCode/compliance-operator/tree/42057c5f3d42ae3362835e5404db1eb238fe302f).
 
@@ -26,18 +26,35 @@ OLM base: [4dd7ab1d41f54fd596b51bf06d076ba6b809074d](https://github.com/openshif
 
 The operator's [image configuration](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/utils/images.go), [OpenSCAP operand build](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/images/openscap/Containerfile) and [RPM lock (OpenSCAP 1.3.14)](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/images/openscap/rpms.lock.yaml) establish the scanner dependency. [OpenSCAP's host-root probe](https://github.com/OpenSCAP/openscap/blob/5323ca8c17a2f79da9670454d5765292c83bbbb4/src/OVAL/probes/independent/system_info_probe.c#L707-L723) reads host system information. [Content image build](https://github.com/ComplianceAsCode/content/blob/a169919c5deedec4ab7476bb0d510e8e64ceb183/Dockerfiles/compliance_operator_content.Dockerfile) supplies benchmarks; its pinned snapshot is a source audit, not a claimed digest match for every deployed image. [go.mod](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/go.mod) pins the CEL SDK to v0.1.1; [SDK Kubernetes fetcher](https://github.com/ComplianceAsCode/compliance-sdk/blob/3d727931062c6fbcaa6af9b476f78f278fa028d2/pkg/fetchers/kubernetes.go#L178-L235) implements its Kubernetes input reads.
 
-Each static admin role has `verbs: ["*"]` and is unconditionally Escalating. Each edit role grants exactly `create/update/patch/delete`; each view grants exactly `get/list/watch`. No edit/view role has a wildcard in any rule field. The static roles have no status-subresource grants, bind/escalate/impersonate verbs, or non-resource URLs. Main-resource reads still include status. Admin is not a synonym for namespace safety: its wildcard remains excluded from aggregation even when the associated view is Safe.
+Each static admin role has `verbs: ["*"]` and is unconditionally Escalating. Each edit role grants exactly `create/update/patch/delete`; each view grants exactly `get/list/watch`. No edit/view role has a wildcard in any rule field. The static roles have no status-subresource grants, bind/escalate/impersonate verbs, or non-resource URLs. Main-resource reads still include status. Admin is not a synonym for namespace safety: its wildcard remains excluded from aggregation regardless of the associated view’s source-only read assessment.
 
-The six operator editor manifests contain all four edit verbs (and get/list/watch), so those static edits add no verbs relative to those editor manifests. For profiles/rules/variables, the profileparser operand Role lacks patch; for profilebundles it lacks create/delete. For remediations, the aggregator operand Role lacks delete and its reads lack list/watch; for check results it lacks watch. For scans, the resultscollector has only get and the rerunner has get/list/update. For customrules/scansettings/tailoredprofiles/scansettingbindings/profiles/rules/variables, the API-collector operand role has only get/list/watch. These narrower service roles describe component authority, not permission to aggregate the union of all service-account rights. None has aggregation labels. Explicit unaggregated operator editor/viewer manifests are independently considered, including their copies in the bundle and Helm source.
+The six operator editor manifests contain all four edit verbs (and get/list/watch), so those static edits add no verbs relative to those editor manifests. For profiles/rules/variables, the profileparser operand Role lacks patch; for profilebundles it lacks create/delete. For remediations, the aggregator operand Role lacks delete and its reads lack list/watch; for check results it lacks watch. For scans, the resultscollector has only get and the rerunner has get/list/update. For customrules/scansettings/tailoredprofiles/scansettingbindings/profiles/rules/variables, the API-collector operand role has only get/list/watch. These narrower service roles are included in the literal manifest comparison; broader static permissions trigger the extra-verb rule, and covering permissions without aggregation trigger rules 3/4. None has aggregation labels. Explicit unaggregated operator editor/viewer manifests are independently considered, including their copies in the bundle and Helm source.
 
 Sources: [operator and operand RBAC directory](https://github.com/ComplianceAsCode/compliance-operator/tree/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac), [bundle manifests](https://github.com/ComplianceAsCode/compliance-operator/tree/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests), [Helm chart](https://github.com/ComplianceAsCode/compliance-operator/tree/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm), [profileparser verbs](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/profileparser_role.yaml), [aggregator verbs](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/remediation_aggregator_role.yaml), [resultscollector verbs](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/resultscollector_role.yaml), [rerunner verbs](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/rerunner_role.yaml), [collector permissions](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/api_resource_collector_cluster_role.yaml). [Content optional opt-in remediation RBAC](https://github.com/ComplianceAsCode/content/blob/a169919c5deedec4ab7476bb0d510e8e64ceb183/docs/upgrade_admin_rbac/compliance-operator-remediate-upgrade-admin.yaml) grants unrelated operator privileges without claiming any compliance-CR aggregation.
 
+## Manifest coverage for the eight re-evaluated views
+
+Rules 3 and 4 say “for the same resource and verbs”; they do not exempt service-account roles, Roles, editor-role supersets, wildcard grants, CSV permissions or Helm copies. We evaluate effective coverage of the main resource's `get/list/watch` permissions. Each resource-specific view section lists **every matching manifest occurrence** found in the inspected operator checkout, including the Helm copies, generated bundle and base CSV. A row lists the verbs relevant to that main resource, not unrelated permissions elsewhere in the role. The operator repository also supplies the profileparser, API-collector and remediation-aggregator operands and their RBAC, so those manifests supply both operator-packaging and operand evidence. Each individual view has a literal resource-name match covering all three read verbs; no conclusion depends solely on the wildcard entries.
+
+A role with additional verbs still covers the same read permission; an entry with `resources: ["*"]` covers the named compliance resource. A role with only `get` or `list` is not an exact three-verb match, but rules 3.1/4.1 explicitly say extra verbs make the static role Escalating. Therefore those narrower operand entries are recorded too, not discarded. Status/finalizer-only entries do not cover a main resource: the prompt requires the “same resource”, and Kubernetes distinguishes `resource` from `resource/status` or `resource/finalizers`. Unrelated API groups/resources do not satisfy that phrase either. No matching service role is excluded because it was intended for an operand rather than an end user.
+
+CSV rows identify the exact zero-based `permissions` or `clusterPermissions` entry and service account; those permission entries contain no generated-role aggregation labels. The standalone Role/ClusterRole rows independently show the missing labels. CSV metadata labels, if any, are not labels on the generated RBAC role. No matching explicit role has aggregate-to-admin/edit/view labels. The scan inspected all tracked non-vendor YAML/YML in the current operator repository, following tracked Helm symlinks, and found 119 resource/manifest occurrences across 30 files: 111 cover all read verbs and 8 are narrower remediation-aggregator entries. OpenSCAP and compliance-sdk have no non-vendor Kubernetes RBAC manifests for these CRDs. The content repository's upgrade-admin and remediation roles grant other API resources; its project templates and logging example reference roles rather than define matching compliance permissions. These fail the prompt's “same resource” requirement, not its aggregation test.
+
+The eight additional Escalating decisions are manifest-policy decisions. Read access to authored configuration does not itself prove a host-read, secret-read or controller-write exploit. That source limitation is retained below; it cannot override an authoritative unaggregated-manifest opinion. The demonstrated escalation is automatic expansion of namespace-viewer permissions into resource reads that the manifests reserve for explicit grants.
+
 ## Opinion conflicts
 
-- **Read-only manifest/source conflict:** the operator's six explicit viewer roles (ComplianceScan, ComplianceSuite, ComplianceRemediation, ProfileBundle, ScanSettingBinding, TailoredProfile) have no aggregation labels. The last three contain configuration/validation only; source review supports Safe reads. The API-collector/profileparser operand RBAC similarly omits aggregation for CustomRule, Profile, Rule, ScanSetting and Variable reads. The task's explicit instruction that a view role is Escalating **only if reading the resource itself exposes information a namespace viewer must not see** takes precedence over the prompt's blanket missing-label rule for these eight Safe views. This is a task-level exception, not an assertion that upstream opted into aggregation. For check results, scans, suites and remediations, the restrictive manifest opinion and actual read disclosure agree: Escalating.
-- **Variable edit conflict:** source treats variables as typed data and establishes no independent namespace escape; operand profileparser RBAC is unaggregated and omits patch. Most restrictive outcome: Escalating. The same patch excess applies to Profile and Rule edit; those also have concrete privileged-consumer paths.
-- **TailoredProfile edit boundary:** its immediate controller writes a local ConfigMap, which alone looks namespace-contained. The unaggregated operator editor role and downstream scanner consuming the selected rules are more restrictive: Escalating.
-- No affirmative aggregate-to-admin/edit/view opinion was found in operator or operand manifests. OpenSCAP and compliance-sdk have no Kubernetes RBAC manifests for these CRDs; content's optional remediation role manages other APIs and is not an aggregation grant for compliance CRDs. Absence of an entire relevant role is distinguished from an existing role without aggregation labels.
+- **customrules view:** source inspection finds that the role reads only authored rule definitions and compilation-validation status, not fetched Kubernetes inputs or scan results. That source-only observation does not establish aggregation permission. The unaggregated manifest roles listed in [customrules view](#customrules-view) cover the read verbs (or are narrower and trigger the extra-verb rule). Rules 3/4 and their conflict clauses settle the disagreement as **Escalating**.
+- **profilebundles view:** source inspection finds that the role reads content image/file references and parse readiness/errors; no evaluated host or cluster scan results are stored on the bundle. That source-only observation does not establish aggregation permission. The unaggregated manifest roles listed in [profilebundles view](#profilebundles-view) cover the read verbs (or are narrower and trigger the extra-verb rule). Rules 3/4 and their conflict clauses settle the disagreement as **Escalating**.
+- **profiles view:** source inspection finds that the role reads authored benchmark identity, descriptions and local rule/value names; it contains no collected scan findings. That source-only observation does not establish aggregation permission. The unaggregated manifest roles listed in [profiles view](#profiles-view) cover the read verbs (or are narrower and trigger the extra-verb rule). Rules 3/4 and their conflict clauses settle the disagreement as **Escalating**.
+- **rules view:** source inspection finds that the role reads check definitions and proposed fixes; neither live input values nor evaluation outcomes are stored on Rule. That source-only observation does not establish aggregation permission. The unaggregated manifest roles listed in [rules view](#rules-view) cover the read verbs (or are narrower and trigger the extra-verb rule). Rules 3/4 and their conflict clauses settle the disagreement as **Escalating**.
+- **scansettingbindings view:** source inspection finds that the role reads local references, output suite name and binding readiness; it does not include the generated suite’s scan results. That source-only observation does not establish aggregation permission. The unaggregated manifest roles listed in [scansettingbindings view](#scansettingbindings-view) cover the read verbs (or are narrower and trigger the extra-verb rule). Rules 3/4 and their conflict clauses settle the disagreement as **Escalating**.
+- **scansettings view:** source inspection finds that the role reads desired scheduling, storage and remediation settings; this CRD has no observed scan-result fields. That source-only observation does not establish aggregation permission. The unaggregated manifest roles listed in [scansettings view](#scansettings-view) cover the read verbs (or are narrower and trigger the extra-verb rule). Rules 3/4 and their conflict clauses settle the disagreement as **Escalating**.
+- **tailoredprofiles view:** source inspection finds that the role reads authored rule selections/values and tailoring validation/output references; it contains no evaluated host findings. That source-only observation does not establish aggregation permission. The unaggregated manifest roles listed in [tailoredprofiles view](#tailoredprofiles-view) cover the read verbs (or are narrower and trigger the extra-verb rule). Rules 3/4 and their conflict clauses settle the disagreement as **Escalating**.
+- **variables view:** source inspection finds that the role reads benchmark variable identifiers, typed values and choices; the controller does not fill them with host or Secret data. That source-only observation does not establish aggregation permission. The unaggregated manifest roles listed in [variables view](#variables-view) cover the read verbs (or are narrower and trigger the extra-verb rule). Rules 3/4 and their conflict clauses settle the disagreement as **Escalating**.
+- **Variable edit:** source treats values as typed data and establishes no independent namespace escape. The profileparser Role is unaggregated and omits `patch`; rules 3/4 and the extra-verb/conflict clauses settle the disagreement as **Escalating**. The same `patch` excess affects Profile and Rule edit, whose privileged consumers independently support Escalating.
+- **TailoredProfile edit:** the immediate controller emits a local ConfigMap, while the downstream scanner executes selected rules with broader authority. The unaggregated operator editor role and rule 5 consumer path settle the apparent source-boundary disagreement as **Escalating**.
+- **Operator versus operand manifests:** no inspected role positively opts these eight read grants into aggregation. Operator and operand verdicts therefore agree on **Escalating**; different verb sets do not create a permissive exception. The base CSV profileparser entry lacks `patch` on ProfileBundle where current RBAC/generated CSV include it; all variants still contain `get/list/watch` and none aggregate, so this manifest-version difference cannot change a view verdict. OpenSCAP and compliance-sdk have no relevant RBAC manifests; content roles grant other resources, so they provide no contrary opinion for these compliance resources.
 
 ## Escalating
 
@@ -595,7 +612,63 @@ oc -n "$NS" create rolebinding compliance-approved-customrules-admin --clusterro
 # oc -n "$NS" delete rolebinding compliance-approved-customrules-admin
 ```
 
-**View is Safe:** see the [read-only analysis and complete field inventory](#customrules-view). The edit verdict is not inherited by view.
+#### customrules view
+
+**Escalating — prompt rules 3/4.** Matching unaggregated manifests below authorize `customrules` with `get/list/watch`; additional write verbs do not remove read coverage. The source-only analysis below does not override the manifest decision.
+
+Scope: Namespaced, per [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_customrules.yaml).
+
+| Manifest location | Role / service account | Relevant resources | Relevant verbs | Aggregation labels | Result |
+| --- | --- | --- | --- | --- | --- |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[1]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[0]` | CSV clusterPermissions: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[1]` | CSV clusterPermissions: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[0]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+
+**Source comparison.** [validation-only status](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/customrule/customrule_controller.go#L46-L105) invokes [CEL structural validation](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/utils/celvalidation/validate.go); it does not execute Kubernetes input collection. Actual results go into ComplianceCheckResults via [CEL rule loading and execution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go). Reading the expression, input selectors and validation errors neither executes CEL nor resolves those inputs. Embedded `availableFixes` are authored proposals, not retrieved live objects. The source therefore provides no independent read-disclosure escalation for this view; the manifest rule is independently sufficient and is the controlling, more restrictive opinion.
+
+**Escalation path and commands.** If this static view permission were aggregated into the standard namespace `view` role, a user bound only to that namespace role would gain `customrules` reads without the explicit resource grant required by the unaggregated manifests. Against an administrator-provided fixture in a watched namespace, the commands below demonstrate the gained authorization and read. No edit permission, scan creation or controller execution is attributed to this view role. They are documentation, not commands executed against a cluster.
+
+```sh
+# As the namespace viewer, before any explicit resource grant:
+oc auth can-i get customrules.compliance.openshift.io -n "$NS"
+oc auth can-i list customrules.compliance.openshift.io -n "$NS"
+oc auth can-i watch customrules.compliance.openshift.io -n "$NS"
+# These should be no in the isolated fixture without other grants.
+# After the administrator explicitly grants the alternative below,
+# or if the role had been incorrectly aggregated, the reads succeed:
+oc -n "$NS" get customrules.compliance.openshift.io -o yaml
+```
+
+**Opt-in alternative:** save as `compliance-approved-customrules-view.yaml`. A cluster administrator may choose this explicit delegation while keeping automatic aggregation disabled.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compliance-approved-customrules-view
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
+rules:
+- apiGroups: ["compliance.openshift.io"]
+  resources: ["customrules"]
+  verbs: ["get", "list", "watch"]
+```
+
+```sh
+# Cluster administrator:
+oc create -f compliance-approved-customrules-view.yaml
+oc -n "$NS" create rolebinding compliance-approved-customrules-view --clusterrole=compliance-approved-customrules-view --user="$DELEGATE"
+# Verify as the delegate using the read commands above.
+# To revoke:
+# oc -n "$NS" delete rolebinding compliance-approved-customrules-view
+```
 
 ### profilebundles edit
 
@@ -675,7 +748,70 @@ oc -n "$NS" create rolebinding compliance-approved-profilebundles-admin --cluste
 # oc -n "$NS" delete rolebinding compliance-approved-profilebundles-admin
 ```
 
-**View is Safe:** see the [read-only analysis and complete field inventory](#profilebundles-view). The edit verdict is not inherited by view.
+#### profilebundles view
+
+**Escalating — prompt rules 3/4.** Matching unaggregated manifests below authorize `profilebundles` with `get/list/watch`; additional write verbs do not remove read coverage. The source-only analysis below does not override the manifest decision.
+
+Scope: Namespaced, per [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_profilebundles.yaml).
+
+| Manifest location | Role / service account | Relevant resources | Relevant verbs | Aggregation labels | Result |
+| --- | --- | --- | --- | --- | --- |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[1]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[2]` | CSV permissions: `profileparser` | `profilebundles`, `profilebundles/finalizers`, `profilebundles/status` | `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[1]` | CSV clusterPermissions: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/profilebundle-editor-role_rbac.authorization.k8s.io_v1_clusterrole.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/profilebundle-editor-role_rbac.authorization.k8s.io_v1_clusterrole.yaml) | ClusterRole: `profilebundle-editor-role` | `profilebundles` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/profilebundle-viewer-role_rbac.authorization.k8s.io_v1_clusterrole.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/profilebundle-viewer-role_rbac.authorization.k8s.io_v1_clusterrole.yaml) | ClusterRole: `profilebundle-viewer-role` | `profilebundles` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/profilebundle_editor_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/profilebundle_editor_role.yaml) | ClusterRole: `profilebundle-editor-role` | `profilebundles` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/profilebundle_viewer_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/profilebundle_viewer_role.yaml) | ClusterRole: `profilebundle-viewer-role` | `profilebundles` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/profileparser_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/profileparser_role.yaml) | Role: `profileparser` | `profilebundles`, `profilebundles/finalizers`, `profilebundles/status` | `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[0]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[6]` | CSV permissions: `profileparser` | `profilebundles`, `profilebundles/finalizers`, `profilebundles/status` | `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/profilebundle_editor_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/profilebundle_editor_role.yaml) | ClusterRole: `profilebundle-editor-role` | `profilebundles` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/profilebundle_viewer_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/profilebundle_viewer_role.yaml) | ClusterRole: `profilebundle-viewer-role` | `profilebundles` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/profileparser_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/profileparser_role.yaml) | Role: `profileparser` | `profilebundles`, `profilebundles/finalizers`, `profilebundles/status` | `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+
+**Source comparison.** [parser status updates](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/profileparser.go) writes parse errors and readiness; [bundle status handling](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/profilebundle/profilebundle_controller.go#L130-L246) reports image/parsing problems. These are content-processing diagnostics, not host findings or an image pull credential. Reading a reference does not fetch its ImageStreamTag or execute the parser. Runtime scan results are separate resources. The source therefore provides no independent read-disclosure escalation for this view; the manifest rule is independently sufficient and is the controlling, more restrictive opinion.
+
+**Escalation path and commands.** If this static view permission were aggregated into the standard namespace `view` role, a user bound only to that namespace role would gain `profilebundles` reads without the explicit resource grant required by the unaggregated manifests. Against an administrator-provided fixture in a watched namespace, the commands below demonstrate the gained authorization and read. No edit permission, scan creation or controller execution is attributed to this view role. They are documentation, not commands executed against a cluster.
+
+```sh
+# As the namespace viewer, before any explicit resource grant:
+oc auth can-i get profilebundles.compliance.openshift.io -n "$NS"
+oc auth can-i list profilebundles.compliance.openshift.io -n "$NS"
+oc auth can-i watch profilebundles.compliance.openshift.io -n "$NS"
+# These should be no in the isolated fixture without other grants.
+# After the administrator explicitly grants the alternative below,
+# or if the role had been incorrectly aggregated, the reads succeed:
+oc -n "$NS" get profilebundles.compliance.openshift.io -o yaml
+```
+
+**Opt-in alternative:** save as `compliance-approved-profilebundles-view.yaml`. A cluster administrator may choose this explicit delegation while keeping automatic aggregation disabled.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compliance-approved-profilebundles-view
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
+rules:
+- apiGroups: ["compliance.openshift.io"]
+  resources: ["profilebundles"]
+  verbs: ["get", "list", "watch"]
+```
+
+```sh
+# Cluster administrator:
+oc create -f compliance-approved-profilebundles-view.yaml
+oc -n "$NS" create rolebinding compliance-approved-profilebundles-view --clusterrole=compliance-approved-profilebundles-view --user="$DELEGATE"
+# Verify as the delegate using the read commands above.
+# To revoke:
+# oc -n "$NS" delete rolebinding compliance-approved-profilebundles-view
+```
 
 ### profiles edit
 
@@ -746,7 +882,67 @@ oc -n "$NS" create rolebinding compliance-approved-profiles-admin --clusterrole=
 # oc -n "$NS" delete rolebinding compliance-approved-profiles-admin
 ```
 
-**View is Safe:** see the [read-only analysis and complete field inventory](#profiles-view). The edit verdict is not inherited by view.
+#### profiles view
+
+**Escalating — prompt rules 3/4.** Matching unaggregated manifests below authorize `profiles` with `get/list/watch`; additional write verbs do not remove read coverage. The source-only analysis below does not override the manifest decision.
+
+Scope: Namespaced, per [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_profiles.yaml).
+
+| Manifest location | Role / service account | Relevant resources | Relevant verbs | Aggregation labels | Result |
+| --- | --- | --- | --- | --- | --- |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[1]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[2]` | CSV permissions: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[0]` | CSV clusterPermissions: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[1]` | CSV clusterPermissions: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/profileparser_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/profileparser_role.yaml) | Role: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[0]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[6]` | CSV permissions: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/profileparser_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/profileparser_role.yaml) | Role: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+
+**Source comparison.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/profile_types.go) contains only benchmark metadata and references. [content-to-profile parsing](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/profileparser/profileparser.go) creates these from supplied content, while [CEL rule loading and execution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go) writes evaluated results separately. Reading `rules`/`values` does not follow those references or execute any check. The source therefore provides no independent read-disclosure escalation for this view; the manifest rule is independently sufficient and is the controlling, more restrictive opinion.
+
+**Escalation path and commands.** If this static view permission were aggregated into the standard namespace `view` role, a user bound only to that namespace role would gain `profiles` reads without the explicit resource grant required by the unaggregated manifests. Against an administrator-provided fixture in a watched namespace, the commands below demonstrate the gained authorization and read. No edit permission, scan creation or controller execution is attributed to this view role. They are documentation, not commands executed against a cluster.
+
+```sh
+# As the namespace viewer, before any explicit resource grant:
+oc auth can-i get profiles.compliance.openshift.io -n "$NS"
+oc auth can-i list profiles.compliance.openshift.io -n "$NS"
+oc auth can-i watch profiles.compliance.openshift.io -n "$NS"
+# These should be no in the isolated fixture without other grants.
+# After the administrator explicitly grants the alternative below,
+# or if the role had been incorrectly aggregated, the reads succeed:
+oc -n "$NS" get profiles.compliance.openshift.io -o yaml
+```
+
+**Opt-in alternative:** save as `compliance-approved-profiles-view.yaml`. A cluster administrator may choose this explicit delegation while keeping automatic aggregation disabled.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compliance-approved-profiles-view
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
+rules:
+- apiGroups: ["compliance.openshift.io"]
+  resources: ["profiles"]
+  verbs: ["get", "list", "watch"]
+```
+
+```sh
+# Cluster administrator:
+oc create -f compliance-approved-profiles-view.yaml
+oc -n "$NS" create rolebinding compliance-approved-profiles-view --clusterrole=compliance-approved-profiles-view --user="$DELEGATE"
+# Verify as the delegate using the read commands above.
+# To revoke:
+# oc -n "$NS" delete rolebinding compliance-approved-profiles-view
+```
 
 ### rules edit
 
@@ -816,7 +1012,71 @@ oc -n "$NS" create rolebinding compliance-approved-rules-admin --clusterrole=com
 # oc -n "$NS" delete rolebinding compliance-approved-rules-admin
 ```
 
-**View is Safe:** see the [read-only analysis and complete field inventory](#rules-view). The edit verdict is not inherited by view.
+#### rules view
+
+**Escalating — prompt rules 3/4.** Matching unaggregated manifests below authorize `rules` with `get/list/watch`; additional write verbs do not remove read coverage. The narrower remediation-aggregator entries also trigger the extra-verb clauses: `get/watch` exceed its `list` grant. The source-only analysis below does not override the manifest decision.
+
+Scope: Namespaced, per [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_rules.yaml).
+
+| Manifest location | Role / service account | Relevant resources | Relevant verbs | Aggregation labels | Result |
+| --- | --- | --- | --- | --- | --- |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[1]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[2]` | CSV permissions: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[3]` | CSV permissions: `remediation-aggregator` | `rules` | `list` | None | Escalating: static view adds get, watch |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[0]` | CSV clusterPermissions: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[1]` | CSV clusterPermissions: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/profileparser_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/profileparser_role.yaml) | Role: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/remediation_aggregator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/remediation_aggregator_role.yaml) | Role: `remediation-aggregator` | `rules` | `list` | None | Escalating: static view adds get, watch |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[0]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[4]` | CSV permissions: `remediation-aggregator` | `rules` | `list` | None | Escalating: static view adds get, watch |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[6]` | CSV permissions: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/profileparser_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/profileparser_role.yaml) | Role: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/remediation_aggregator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/remediation_aggregator_role.yaml) | Role: `remediation-aggregator` | `rules` | `list` | None | Escalating: static view adds get, watch |
+
+**Source comparison.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/rule_types.go) defines the expression, input selectors and proposed fix objects. [content rule parsing](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/profileparser/profileparser.go) / [CEL content import](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/profileparser/cel_content.go) populate definitions. [CEL rule loading and execution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go) writes results to ComplianceCheckResults. A view grant cannot evaluate the expression, apply a proposed fix, or dereference the named inputs. The source therefore provides no independent read-disclosure escalation for this view; the manifest rule is independently sufficient and is the controlling, more restrictive opinion.
+
+**Escalation path and commands.** If this static view permission were aggregated into the standard namespace `view` role, a user bound only to that namespace role would gain `rules` reads without the explicit resource grant required by the unaggregated manifests. Against an administrator-provided fixture in a watched namespace, the commands below demonstrate the gained authorization and read. No edit permission, scan creation or controller execution is attributed to this view role. They are documentation, not commands executed against a cluster.
+
+```sh
+# As the namespace viewer, before any explicit resource grant:
+oc auth can-i get rules.compliance.openshift.io -n "$NS"
+oc auth can-i list rules.compliance.openshift.io -n "$NS"
+oc auth can-i watch rules.compliance.openshift.io -n "$NS"
+# These should be no in the isolated fixture without other grants.
+# After the administrator explicitly grants the alternative below,
+# or if the role had been incorrectly aggregated, the reads succeed:
+oc -n "$NS" get rules.compliance.openshift.io -o yaml
+```
+
+**Opt-in alternative:** save as `compliance-approved-rules-view.yaml`. A cluster administrator may choose this explicit delegation while keeping automatic aggregation disabled.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compliance-approved-rules-view
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
+rules:
+- apiGroups: ["compliance.openshift.io"]
+  resources: ["rules"]
+  verbs: ["get", "list", "watch"]
+```
+
+```sh
+# Cluster administrator:
+oc create -f compliance-approved-rules-view.yaml
+oc -n "$NS" create rolebinding compliance-approved-rules-view --clusterrole=compliance-approved-rules-view --user="$DELEGATE"
+# Verify as the delegate using the read commands above.
+# To revoke:
+# oc -n "$NS" delete rolebinding compliance-approved-rules-view
+```
 
 ### scansettingbindings edit
 
@@ -899,7 +1159,69 @@ oc -n "$NS" create rolebinding compliance-approved-scansettingbindings-admin --c
 # oc -n "$NS" delete rolebinding compliance-approved-scansettingbindings-admin
 ```
 
-**View is Safe:** see the [read-only analysis and complete field inventory](#scansettingbindings-view). The edit verdict is not inherited by view.
+#### scansettingbindings view
+
+**Escalating — prompt rules 3/4.** Matching unaggregated manifests below authorize `scansettingbindings` with `get/list/watch`; additional write verbs do not remove read coverage. The source-only analysis below does not override the manifest decision.
+
+Scope: Namespaced, per [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_scansettingbindings.yaml).
+
+| Manifest location | Role / service account | Relevant resources | Relevant verbs | Aggregation labels | Result |
+| --- | --- | --- | --- | --- | --- |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[1]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[0]` | CSV clusterPermissions: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[1]` | CSV clusterPermissions: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/scansettingbinding-editor-role_rbac.authorization.k8s.io_v1_clusterrole.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/scansettingbinding-editor-role_rbac.authorization.k8s.io_v1_clusterrole.yaml) | ClusterRole: `scansettingbinding-editor-role` | `scansettingbindings` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/scansettingbinding-viewer-role_rbac.authorization.k8s.io_v1_clusterrole.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/scansettingbinding-viewer-role_rbac.authorization.k8s.io_v1_clusterrole.yaml) | ClusterRole: `scansettingbinding-viewer-role` | `scansettingbindings` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/scansettingbinding_editor_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/scansettingbinding_editor_role.yaml) | ClusterRole: `scansettingbinding-editor-role` | `scansettingbindings` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/scansettingbinding_viewer_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/scansettingbinding_viewer_role.yaml) | ClusterRole: `scansettingbinding-viewer-role` | `scansettingbindings` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[0]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/scansettingbinding_editor_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/scansettingbinding_editor_role.yaml) | ClusterRole: `scansettingbinding-editor-role` | `scansettingbindings` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/scansettingbinding_viewer_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/scansettingbinding_viewer_role.yaml) | ClusterRole: `scansettingbinding-viewer-role` | `scansettingbindings` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+
+**Source comparison.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/scansettingbinding_types.go) and [binding reconciliation and scan generation](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/scansettingbinding/scansettingbinding_controller.go#L103-L305) show `status` contains binding conditions, phase and a typed local output reference. It does not copy the suite’s compliance status or result payload. Reading that output reference grants no right to read the referenced suite. The source therefore provides no independent read-disclosure escalation for this view; the manifest rule is independently sufficient and is the controlling, more restrictive opinion.
+
+**Escalation path and commands.** If this static view permission were aggregated into the standard namespace `view` role, a user bound only to that namespace role would gain `scansettingbindings` reads without the explicit resource grant required by the unaggregated manifests. Against an administrator-provided fixture in a watched namespace, the commands below demonstrate the gained authorization and read. No edit permission, scan creation or controller execution is attributed to this view role. They are documentation, not commands executed against a cluster.
+
+```sh
+# As the namespace viewer, before any explicit resource grant:
+oc auth can-i get scansettingbindings.compliance.openshift.io -n "$NS"
+oc auth can-i list scansettingbindings.compliance.openshift.io -n "$NS"
+oc auth can-i watch scansettingbindings.compliance.openshift.io -n "$NS"
+# These should be no in the isolated fixture without other grants.
+# After the administrator explicitly grants the alternative below,
+# or if the role had been incorrectly aggregated, the reads succeed:
+oc -n "$NS" get scansettingbindings.compliance.openshift.io -o yaml
+```
+
+**Opt-in alternative:** save as `compliance-approved-scansettingbindings-view.yaml`. A cluster administrator may choose this explicit delegation while keeping automatic aggregation disabled.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compliance-approved-scansettingbindings-view
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
+rules:
+- apiGroups: ["compliance.openshift.io"]
+  resources: ["scansettingbindings"]
+  verbs: ["get", "list", "watch"]
+```
+
+```sh
+# Cluster administrator:
+oc create -f compliance-approved-scansettingbindings-view.yaml
+oc -n "$NS" create rolebinding compliance-approved-scansettingbindings-view --clusterrole=compliance-approved-scansettingbindings-view --user="$DELEGATE"
+# Verify as the delegate using the read commands above.
+# To revoke:
+# oc -n "$NS" delete rolebinding compliance-approved-scansettingbindings-view
+```
 
 ### scansettings edit
 
@@ -970,7 +1292,63 @@ oc -n "$NS" create rolebinding compliance-approved-scansettings-admin --clusterr
 # oc -n "$NS" delete rolebinding compliance-approved-scansettings-admin
 ```
 
-**View is Safe:** see the [read-only analysis and complete field inventory](#scansettings-view). The edit verdict is not inherited by view.
+#### scansettings view
+
+**Escalating — prompt rules 3/4.** Matching unaggregated manifests below authorize `scansettings` with `get/list/watch`; additional write verbs do not remove read coverage. The source-only analysis below does not override the manifest decision.
+
+Scope: Namespaced, per [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_scansettings.yaml).
+
+| Manifest location | Role / service account | Relevant resources | Relevant verbs | Aggregation labels | Result |
+| --- | --- | --- | --- | --- | --- |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[1]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[0]` | CSV clusterPermissions: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[1]` | CSV clusterPermissions: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[0]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+
+**Source comparison.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/scansetting_types.go), [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/compliancescan_types.go) and [settings copied to suites and node selectors](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/scansettingbinding/scansettingbinding_controller.go#L331-L421) show configuration is copied out, not populated with node state or result data. `httpsProxy` is an authored URL; no proxy Secret is fetched into this resource. Role/node/storage-class names express requested targets. Read verbs do not resolve these targets or create scan pods. The source therefore provides no independent read-disclosure escalation for this view; the manifest rule is independently sufficient and is the controlling, more restrictive opinion.
+
+**Escalation path and commands.** If this static view permission were aggregated into the standard namespace `view` role, a user bound only to that namespace role would gain `scansettings` reads without the explicit resource grant required by the unaggregated manifests. Against an administrator-provided fixture in a watched namespace, the commands below demonstrate the gained authorization and read. No edit permission, scan creation or controller execution is attributed to this view role. They are documentation, not commands executed against a cluster.
+
+```sh
+# As the namespace viewer, before any explicit resource grant:
+oc auth can-i get scansettings.compliance.openshift.io -n "$NS"
+oc auth can-i list scansettings.compliance.openshift.io -n "$NS"
+oc auth can-i watch scansettings.compliance.openshift.io -n "$NS"
+# These should be no in the isolated fixture without other grants.
+# After the administrator explicitly grants the alternative below,
+# or if the role had been incorrectly aggregated, the reads succeed:
+oc -n "$NS" get scansettings.compliance.openshift.io -o yaml
+```
+
+**Opt-in alternative:** save as `compliance-approved-scansettings-view.yaml`. A cluster administrator may choose this explicit delegation while keeping automatic aggregation disabled.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compliance-approved-scansettings-view
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
+rules:
+- apiGroups: ["compliance.openshift.io"]
+  resources: ["scansettings"]
+  verbs: ["get", "list", "watch"]
+```
+
+```sh
+# Cluster administrator:
+oc create -f compliance-approved-scansettings-view.yaml
+oc -n "$NS" create rolebinding compliance-approved-scansettings-view --clusterrole=compliance-approved-scansettings-view --user="$DELEGATE"
+# Verify as the delegate using the read commands above.
+# To revoke:
+# oc -n "$NS" delete rolebinding compliance-approved-scansettings-view
+```
 
 ### tailoredprofiles edit
 
@@ -1040,7 +1418,73 @@ oc -n "$NS" create rolebinding compliance-approved-tailoredprofiles-admin --clus
 # oc -n "$NS" delete rolebinding compliance-approved-tailoredprofiles-admin
 ```
 
-**View is Safe:** see the [read-only analysis and complete field inventory](#tailoredprofiles-view). The edit verdict is not inherited by view.
+#### tailoredprofiles view
+
+**Escalating — prompt rules 3/4.** Matching unaggregated manifests below authorize `tailoredprofiles` with `get/list/watch`; additional write verbs do not remove read coverage. The narrower remediation-aggregator entries also trigger the extra-verb clauses: `list/watch` exceed its `get` grant. The source-only analysis below does not override the manifest decision.
+
+Scope: Namespaced, per [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_tailoredprofiles.yaml).
+
+| Manifest location | Role / service account | Relevant resources | Relevant verbs | Aggregation labels | Result |
+| --- | --- | --- | --- | --- | --- |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[1]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[3]` | CSV permissions: `remediation-aggregator` | `tailoredprofiles` | `get` | None | Escalating: static view adds list, watch |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[0]` | CSV clusterPermissions: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[1]` | CSV clusterPermissions: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/tailoredprofile-editor-role_rbac.authorization.k8s.io_v1_clusterrole.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/tailoredprofile-editor-role_rbac.authorization.k8s.io_v1_clusterrole.yaml) | ClusterRole: `tailoredprofile-editor-role` | `tailoredprofiles` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/tailoredprofile-viewer-role_rbac.authorization.k8s.io_v1_clusterrole.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/tailoredprofile-viewer-role_rbac.authorization.k8s.io_v1_clusterrole.yaml) | ClusterRole: `tailoredprofile-viewer-role` | `tailoredprofiles` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/remediation_aggregator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/remediation_aggregator_role.yaml) | Role: `remediation-aggregator` | `tailoredprofiles` | `get` | None | Escalating: static view adds list, watch |
+| [config/helm/templates/tailoredprofile_editor_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/tailoredprofile_editor_role.yaml) | ClusterRole: `tailoredprofile-editor-role` | `tailoredprofiles` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/tailoredprofile_viewer_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/tailoredprofile_viewer_role.yaml) | ClusterRole: `tailoredprofile-viewer-role` | `tailoredprofiles` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[0]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[4]` | CSV permissions: `remediation-aggregator` | `tailoredprofiles` | `get` | None | Escalating: static view adds list, watch |
+| [config/rbac/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/remediation_aggregator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/remediation_aggregator_role.yaml) | Role: `remediation-aggregator` | `tailoredprofiles` | `get` | None | Escalating: static view adds list, watch |
+| [config/rbac/tailoredprofile_editor_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/tailoredprofile_editor_role.yaml) | ClusterRole: `tailoredprofile-editor-role` | `tailoredprofiles` | `create`, `delete`, `get`, `list`, `patch`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/tailoredprofile_viewer_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/tailoredprofile_viewer_role.yaml) | ClusterRole: `tailoredprofile-viewer-role` | `tailoredprofiles` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+
+**Source comparison.** [tailoring and same-namespace resolution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/tailoredprofile/tailoredprofile_controller.go) writes `status.id`, `outputRef`, `state`, `errorMessage` and `warnings` about local rule/variable validation and generated tailoring, not scan outcomes. `outputRef.namespace` names where the local output ConfigMap was written; it does not disclose its contents or grant access. [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/tailoredprofile_types.go) and [CEL rule loading and execution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go) distinguish this configuration from actual ComplianceCheckResults. The source therefore provides no independent read-disclosure escalation for this view; the manifest rule is independently sufficient and is the controlling, more restrictive opinion.
+
+**Escalation path and commands.** If this static view permission were aggregated into the standard namespace `view` role, a user bound only to that namespace role would gain `tailoredprofiles` reads without the explicit resource grant required by the unaggregated manifests. Against an administrator-provided fixture in a watched namespace, the commands below demonstrate the gained authorization and read. No edit permission, scan creation or controller execution is attributed to this view role. They are documentation, not commands executed against a cluster.
+
+```sh
+# As the namespace viewer, before any explicit resource grant:
+oc auth can-i get tailoredprofiles.compliance.openshift.io -n "$NS"
+oc auth can-i list tailoredprofiles.compliance.openshift.io -n "$NS"
+oc auth can-i watch tailoredprofiles.compliance.openshift.io -n "$NS"
+# These should be no in the isolated fixture without other grants.
+# After the administrator explicitly grants the alternative below,
+# or if the role had been incorrectly aggregated, the reads succeed:
+oc -n "$NS" get tailoredprofiles.compliance.openshift.io -o yaml
+```
+
+**Opt-in alternative:** save as `compliance-approved-tailoredprofiles-view.yaml`. A cluster administrator may choose this explicit delegation while keeping automatic aggregation disabled.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compliance-approved-tailoredprofiles-view
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
+rules:
+- apiGroups: ["compliance.openshift.io"]
+  resources: ["tailoredprofiles"]
+  verbs: ["get", "list", "watch"]
+```
+
+```sh
+# Cluster administrator:
+oc create -f compliance-approved-tailoredprofiles-view.yaml
+oc -n "$NS" create rolebinding compliance-approved-tailoredprofiles-view --clusterrole=compliance-approved-tailoredprofiles-view --user="$DELEGATE"
+# Verify as the delegate using the read commands above.
+# To revoke:
+# oc -n "$NS" delete rolebinding compliance-approved-tailoredprofiles-view
+```
 
 ### variables edit
 
@@ -1111,438 +1555,71 @@ oc -n "$NS" create rolebinding compliance-approved-variables-admin --clusterrole
 # oc -n "$NS" delete rolebinding compliance-approved-variables-admin
 ```
 
-**View is Safe:** see the [read-only analysis and complete field inventory](#variables-view). The edit verdict is not inherited by view.
+#### variables view
+
+**Escalating — prompt rules 3/4.** Matching unaggregated manifests below authorize `variables` with `get/list/watch`; additional write verbs do not remove read coverage. The source-only analysis below does not override the manifest decision.
+
+Scope: Namespaced, per [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_variables.yaml).
+
+| Manifest location | Role / service account | Relevant resources | Relevant verbs | Aggregation labels | Result |
+| --- | --- | --- | --- | --- | --- |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[1]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[2]` | CSV permissions: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[0]` | CSV clusterPermissions: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [bundle/manifests/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/bundle/manifests/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.clusterPermissions[1]` | CSV clusterPermissions: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/helm/templates/profileparser_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/helm/templates/profileparser_role.yaml) | Role: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[0]` | CSV permissions: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/manifests/bases/compliance-operator.clusterserviceversion.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/manifests/bases/compliance-operator.clusterserviceversion.yaml)<br>`spec.install.spec.permissions[6]` | CSV permissions: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/api_resource_collector_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/api_resource_collector_cluster_role.yaml) | ClusterRole: `api-resource-collector` | `compliancescans`, `compliancesuites`, `customrules`, `profiles`, `rules`, `scansettingbindings`, `scansettings`, `tailoredprofiles`, `variables` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_cluster_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_cluster_role.yaml) | ClusterRole: `compliance-operator` | `*` | `get`, `list`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/operator_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/operator_role.yaml) | Role: `compliance-operator` | `*` | `*` | None | Escalating: covers get/list/watch; no aggregation |
+| [config/rbac/profileparser_role.yaml](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/rbac/profileparser_role.yaml) | Role: `profileparser` | `profiles`, `rules`, `variables` | `create`, `delete`, `get`, `list`, `update`, `watch` | None | Escalating: covers get/list/watch; no aggregation |
+
+**Source comparison.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/variable_types.go), [content variable import](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/profileparser/profileparser.go) and [variable consumption](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go#L785-L830) show these are content defaults or authored tuning values. Reads do not evaluate checks or access host state. There is no observed-status/result field and no Secret-reference resolution into `value`. The source therefore provides no independent read-disclosure escalation for this view; the manifest rule is independently sufficient and is the controlling, more restrictive opinion.
+
+**Escalation path and commands.** If this static view permission were aggregated into the standard namespace `view` role, a user bound only to that namespace role would gain `variables` reads without the explicit resource grant required by the unaggregated manifests. Against an administrator-provided fixture in a watched namespace, the commands below demonstrate the gained authorization and read. No edit permission, scan creation or controller execution is attributed to this view role. They are documentation, not commands executed against a cluster.
+
+```sh
+# As the namespace viewer, before any explicit resource grant:
+oc auth can-i get variables.compliance.openshift.io -n "$NS"
+oc auth can-i list variables.compliance.openshift.io -n "$NS"
+oc auth can-i watch variables.compliance.openshift.io -n "$NS"
+# These should be no in the isolated fixture without other grants.
+# After the administrator explicitly grants the alternative below,
+# or if the role had been incorrectly aggregated, the reads succeed:
+oc -n "$NS" get variables.compliance.openshift.io -o yaml
+```
+
+**Opt-in alternative:** save as `compliance-approved-variables-view.yaml`. A cluster administrator may choose this explicit delegation while keeping automatic aggregation disabled.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compliance-approved-variables-view
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
+rules:
+- apiGroups: ["compliance.openshift.io"]
+  resources: ["variables"]
+  verbs: ["get", "list", "watch"]
+```
+
+```sh
+# Cluster administrator:
+oc create -f compliance-approved-variables-view.yaml
+oc -n "$NS" create rolebinding compliance-approved-variables-view --clusterrole=compliance-approved-variables-view --user="$DELEGATE"
+# Verify as the delegate using the read commands above.
+# To revoke:
+# oc -n "$NS" delete rolebinding compliance-approved-variables-view
+```
 
 ## Safe
 
-Only the eight read-only roles below are Safe. Each is aggregated to admin, edit and view so all three standard namespace roles receive the same safe reads. This does not aggregate the corresponding wildcard-admin or edit role.
-
-The field inventories below enumerate every schema leaf, including nested arrays/maps and preserved embedded objects. Structural `spec`, `status`, array entries and nested input/reference containers only group their listed fields. All fields are **read-only under the classified role**: a holder cannot choose, change, create or delete them. The purpose column is derived from the pinned CRD/API definitions, and the final column explains why a read does not activate the relevant consumer. This is not a claim that the same fields are safe to write.
-
-Every resource also has the same Kubernetes envelope: `apiVersion`/`kind` identify the API; `metadata.name`, `generateName` and `namespace` identify the object; `labels` and `annotations` are stored metadata; `ownerReferences[]` (`apiVersion`, `kind`, `name`, `uid`, `controller`, `blockOwnerDeletion`) record ownership; `finalizers[]` identify cleanup hooks; `uid`, `resourceVersion`, `generation`, `creationTimestamp`, `deletionTimestamp`, `deletionGracePeriodSeconds`, and `managedFields[]` (`manager`, `operation`, `apiVersion`, `time`, `fieldsType`, `fieldsV1`, `subresource`) are server bookkeeping. Deprecated `selfLink`/`clusterName`, if returned by a server, are identity metadata. Reads cannot change selectors, trigger finalizers, redirect ownership, or assume the named identity. No reviewed Safe resource's controller writes host findings or fetched Secret contents to this metadata. Array/map contents are read data, not interpreted by a GET request. API list envelopes add only `items` plus list resourceVersion/continue/remainingItemCount.
-
-### customrules view
-
-**Safe.** [validation-only status](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/customrule/customrule_controller.go#L46-L105) invokes [CEL structural validation](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/utils/celvalidation/validate.go); it does not execute Kubernetes input collection. Actual results go into ComplianceCheckResults via [CEL rule loading and execution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go). Reading the expression, input selectors and validation errors neither executes CEL nor resolves those inputs. Embedded `availableFixes` are authored proposals, not retrieved live objects.
-
-Scope and complete field source: [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_customrules.yaml); [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/customrule_types.go). The manifest/read-only-policy conflict is recorded in [Opinion conflicts](#opinion-conflicts).
-
-Applied aggregation:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: customrules.compliance.openshift.io-v1alpha1-view
-rules:
-- verbs:
-  - get
-  - list
-  - watch
-  apiGroups:
-  - compliance.openshift.io
-  resources:
-  - customrules
-```
-
-| Field | Purpose | Why the view grant is safe |
-| --- | --- | --- |
-| `apiVersion` | API group and version identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `kind` | Custom-resource kind identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `metadata` | Standard metadata; see the common envelope inventory above. | Identity/bookkeeping only; the read cannot change behavior. |
-| `spec.availableFixes[].disruption` | An estimate of the potential disruption or operational degradation that this fix will impose in the target system | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.availableFixes[].fixObject` | an object that should bring the rule into compliance | Reads an authored embedded object (apiVersion/kind/metadata and arbitrary payload fields); no live object lookup or application. |
-| `spec.availableFixes[].platform` | The platform that the fix applies to | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.checkType` | What type of check will this rule execute: Platform, Node or none (represented by an empty string) For CustomRules, only Platform is supported. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.description` | The description of the Rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.expression` | Expression is the CEL expression to evaluate (required when scannerType=CEL) | Reads expression text; GET does not compile or execute it. |
-| `spec.failureReason` | FailureReason is displayed when a CEL rule evaluation fails | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.id` | The ID of the Rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.inputs[].kubernetesInputSpec.apiVersion` | APIVersion is the API version (e.g., "v1", "v1beta1") | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `spec.inputs[].kubernetesInputSpec.group` | Group is the API group (e.g., "apps", "" for core resources) | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `spec.inputs[].kubernetesInputSpec.resource` | Resource is the resource type (e.g., "pods", "configmaps") Use the plural form of the resource | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `spec.inputs[].kubernetesInputSpec.resourceName` | ResourceName is the specific resource name Leave empty to fetch all resources of this type | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `spec.inputs[].kubernetesInputSpec.resourceNamespace` | ResourceNamespace is the namespace to search in Leave empty for cluster-scoped resources or to search all namespaces | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `spec.inputs[].name` | Name is the variable name used to reference this resource in the CEL expression | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `spec.instructions` | Instructions for auditing this specific rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.rationale` | The rationale of the Rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.scannerType` | ScannerType denotes which scanner evaluates this rule. All rules must have an explicit scanner type set by the parser or user. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.severity` | The severity level | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.title` | The title of the Rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.warning` | A discretionary warning about the Rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `status.errorMessage` | Validation or content-processing error text. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.lastValidationTime` | LastValidationTime is the timestamp of the last validation | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.observedGeneration` | ObservedGeneration represents the .metadata.generation that the status was set based upon | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.phase` | Binding reconciliation phase, not scan compliance outcome. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-
-### profilebundles view
-
-**Safe.** [parser status updates](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/profileparser.go) writes parse errors and readiness; [bundle status handling](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/profilebundle/profilebundle_controller.go#L130-L246) reports image/parsing problems. These are content-processing diagnostics, not host findings or an image pull credential. Reading a reference does not fetch its ImageStreamTag or execute the parser. Runtime scan results are separate resources.
-
-Scope and complete field source: [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_profilebundles.yaml); [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/profilebundle_types.go). The manifest/read-only-policy conflict is recorded in [Opinion conflicts](#opinion-conflicts).
-
-Applied aggregation:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: profilebundles.compliance.openshift.io-v1alpha1-view
-rules:
-- verbs:
-  - get
-  - list
-  - watch
-  apiGroups:
-  - compliance.openshift.io
-  resources:
-  - profilebundles
-```
-
-| Field | Purpose | Why the view grant is safe |
-| --- | --- | --- |
-| `apiVersion` | API group and version identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `kind` | Custom-resource kind identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `metadata` | Standard metadata; see the common envelope inventory above. | Identity/bookkeeping only; the read cannot change behavior. |
-| `spec.celContentFile` | Is the path for the file in the image that contains the CEL-based compliance content (rules and profiles) for this bundle. This is optional and when set, the parser will create CEL Rule and Profile CRs alongside any XCCDF content from ContentFile. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.contentFile` | Is the path for the file in the image that contains the content for this bundle. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.contentImage` | Is the path for the image that contains the content for this bundle. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `status.conditions[].lastTransitionTime` | Time the readiness condition changed. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.conditions[].message` | Readiness/validation explanation. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.conditions[].reason` | Machine-readable readiness reason. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.conditions[].status` | Readiness condition truth value. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.conditions[].type` | Readiness condition category. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.dataStreamStatus` | Presents the current status for the datastream for this bundle | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.errorMessage` | Validation or content-processing error text. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-
-### profiles view
-
-**Safe.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/profile_types.go) contains only benchmark metadata and references. [content-to-profile parsing](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/profileparser/profileparser.go) creates these from supplied content, while [CEL rule loading and execution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go) writes evaluated results separately. Reading `rules`/`values` does not follow those references or execute any check.
-
-Scope and complete field source: [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_profiles.yaml); [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/profile_types.go). The manifest/read-only-policy conflict is recorded in [Opinion conflicts](#opinion-conflicts).
-
-Applied aggregation:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: profiles.compliance.openshift.io-v1alpha1-view
-rules:
-- verbs:
-  - get
-  - list
-  - watch
-  apiGroups:
-  - compliance.openshift.io
-  resources:
-  - profiles
-```
-
-| Field | Purpose | Why the view grant is safe |
-| --- | --- | --- |
-| `apiVersion` | API group and version identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `description` | Human-readable benchmark description. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `id` | Benchmark or variable identifier. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `kind` | Custom-resource kind identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `metadata` | Standard metadata; see the common envelope inventory above. | Identity/bookkeeping only; the read cannot change behavior. |
-| `rules[]` | Names of local Rule objects selected by the profile. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `title` | Human-readable title. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `values[]` | Names of local Variable objects selected by the profile. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `version` | Benchmark version. | Reads supplied content/configuration; does not execute the downstream controller action. |
-
-### rules view
-
-**Safe.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/rule_types.go) defines the expression, input selectors and proposed fix objects. [content rule parsing](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/profileparser/profileparser.go) / [CEL content import](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/profileparser/cel_content.go) populate definitions. [CEL rule loading and execution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go) writes results to ComplianceCheckResults. A view grant cannot evaluate the expression, apply a proposed fix, or dereference the named inputs.
-
-Scope and complete field source: [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_rules.yaml); [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/rule_types.go). The manifest/read-only-policy conflict is recorded in [Opinion conflicts](#opinion-conflicts).
-
-Applied aggregation:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: rules.compliance.openshift.io-v1alpha1-view
-rules:
-- verbs:
-  - get
-  - list
-  - watch
-  apiGroups:
-  - compliance.openshift.io
-  resources:
-  - rules
-```
-
-| Field | Purpose | Why the view grant is safe |
-| --- | --- | --- |
-| `apiVersion` | API group and version identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `availableFixes[].disruption` | An estimate of the potential disruption or operational degradation that this fix will impose in the target system | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `availableFixes[].fixObject` | an object that should bring the rule into compliance | Reads an authored embedded object (apiVersion/kind/metadata and arbitrary payload fields); no live object lookup or application. |
-| `availableFixes[].platform` | The platform that the fix applies to | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `checkType` | What type of check will this rule execute: Platform, Node or none (represented by an empty string) For CustomRules, only Platform is supported. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `description` | Human-readable benchmark description. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `expression` | Expression is the CEL expression to evaluate (required when scannerType=CEL) | Reads expression text; GET does not compile or execute it. |
-| `failureReason` | FailureReason is displayed when a CEL rule evaluation fails | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `id` | Benchmark or variable identifier. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `inputs[].kubernetesInputSpec.apiVersion` | APIVersion is the API version (e.g., "v1", "v1beta1") | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `inputs[].kubernetesInputSpec.group` | Group is the API group (e.g., "apps", "" for core resources) | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `inputs[].kubernetesInputSpec.resource` | Resource is the resource type (e.g., "pods", "configmaps") Use the plural form of the resource | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `inputs[].kubernetesInputSpec.resourceName` | ResourceName is the specific resource name Leave empty to fetch all resources of this type | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `inputs[].kubernetesInputSpec.resourceNamespace` | ResourceNamespace is the namespace to search in Leave empty for cluster-scoped resources or to search all namespaces | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `inputs[].name` | Name is the variable name used to reference this resource in the CEL expression | Reads a selector/name, not the selected resource; collection requires a separate scan. |
-| `instructions` | Instructions for auditing this specific rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `kind` | Custom-resource kind identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `metadata` | Standard metadata; see the common envelope inventory above. | Identity/bookkeeping only; the read cannot change behavior. |
-| `rationale` | The rationale of the Rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `scannerType` | ScannerType denotes which scanner evaluates this rule. All rules must have an explicit scanner type set by the parser or user. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `severity` | The severity level | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `title` | Human-readable title. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `warning` | A discretionary warning about the Rule | Reads supplied content/configuration; does not execute the downstream controller action. |
-
-### scansettingbindings view
-
-**Safe.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/scansettingbinding_types.go) and [binding reconciliation and scan generation](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/scansettingbinding/scansettingbinding_controller.go#L103-L305) show `status` contains binding conditions, phase and a typed local output reference. It does not copy the suite’s compliance status or result payload. Reading that output reference grants no right to read the referenced suite.
-
-Scope and complete field source: [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_scansettingbindings.yaml); [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/scansettingbinding_types.go). The manifest/read-only-policy conflict is recorded in [Opinion conflicts](#opinion-conflicts).
-
-Applied aggregation:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: scansettingbindings.compliance.openshift.io-v1alpha1-view
-rules:
-- verbs:
-  - get
-  - list
-  - watch
-  apiGroups:
-  - compliance.openshift.io
-  resources:
-  - scansettingbindings
-```
-
-| Field | Purpose | Why the view grant is safe |
-| --- | --- | --- |
-| `apiVersion` | API group and version identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `kind` | Custom-resource kind identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `metadata` | Standard metadata; see the common envelope inventory above. | Identity/bookkeeping only; the read cannot change behavior. |
-| `profiles[].apiGroup` | API group/version of the configuration reference. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `profiles[].kind` | Kind of the referenced configuration. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `profiles[].name` | Name of a same-namespace configuration reference. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `settingsRef.apiGroup` | API group/version of the configuration reference. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `settingsRef.kind` | Kind of the referenced configuration. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `settingsRef.name` | Name of a same-namespace configuration reference. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec` | Empty compatibility object; carries no configurable fields. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `status.conditions[].lastTransitionTime` | Time the readiness condition changed. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.conditions[].message` | Readiness/validation explanation. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.conditions[].reason` | Machine-readable readiness reason. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.conditions[].status` | Readiness condition truth value. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.conditions[].type` | Readiness condition category. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.outputRef.apiGroup` | APIGroup is the group for the resource being referenced. If APIGroup is not specified, the specified Kind must be in the core API group. For any other third-party types, APIGroup is required. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.outputRef.kind` | Kind is the type of resource being referenced | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.outputRef.name` | Name of the generated local output object. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.phase` | Binding reconciliation phase, not scan compliance outcome. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-
-### scansettings view
-
-**Safe.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/scansetting_types.go), [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/compliancescan_types.go) and [settings copied to suites and node selectors](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/scansettingbinding/scansettingbinding_controller.go#L331-L421) show configuration is copied out, not populated with node state or result data. `httpsProxy` is an authored URL; no proxy Secret is fetched into this resource. Role/node/storage-class names express requested targets. Read verbs do not resolve these targets or create scan pods.
-
-Scope and complete field source: [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_scansettings.yaml); [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/scansetting_types.go). The manifest/read-only-policy conflict is recorded in [Opinion conflicts](#opinion-conflicts).
-
-Applied aggregation:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: scansettings.compliance.openshift.io-v1alpha1-view
-rules:
-- verbs:
-  - get
-  - list
-  - watch
-  apiGroups:
-  - compliance.openshift.io
-  resources:
-  - scansettings
-```
-
-| Field | Purpose | Why the view grant is safe |
-| --- | --- | --- |
-| `apiVersion` | API group and version identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `autoApplyRemediations` | Defines whether or not the remediations should be applied automatically | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `autoUpdateRemediations` | Defines whether or not the remediations should be updated automatically. This is done by deleting the "outdated" object from the remediation. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `debug` | Enable debug logging of workloads and OpenSCAP | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `httpsProxy` | It is recommended to set the proxy via the config.openshift.io/Proxy object Defines a proxy for the scan to get external resources from. This is useful for disconnected installations with access to a proxy. | Reads the supplied proxy setting; no Secret or cluster Proxy contents are copied into this field. |
-| `kind` | Custom-resource kind identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `maxRetryOnTimeout` | MaxRetryOnTimeout is the maximum number of times the scan will be retried if it times out. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `metadata` | Standard metadata; see the common envelope inventory above. | Identity/bookkeeping only; the read cannot change behavior. |
-| `noExternalResources` | Defines that no external resources in the Data Stream should be used. External resources could be, for instance, CVE feeds. This is useful for disconnected installations without access to a proxy. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `priorityClass` | Defines the PriorityClass to use for launching scan related pods, the Name of a desired PriorityClass should be set here, this is an optional field, if PriorityClass is invalid or not found, it will be ignored. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.enabled` | Specifies if raw scan results should be saved to persistent volumes. This is useful for enabling compliance scans in environments that don't have storage. Defaults to true. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.nodeSelector (all map keys)` | By setting this, it's possible to configure where the result server instances are run. These instances will mount a Persistent Volume to store the raw results, so special care should be taken to schedule these in trusted nodes. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.pvAccessModes[]` | Specifies the access modes that the PersistentVolume will be created with. The persistent volume will hold the raw results of the scan. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.rotation` | Specifies the amount of scans for which the raw results will be stored. Older results will get rotated, and it's the responsibility of administrators to store these results elsewhere before rotation happens. Note that a rotation policy of '0' disables rotation entirely. Defaults to 3. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.size` | Specifies the amount of storage to ask for storing the raw results. Note that if re-scans happen, the new results will also need to be stored. Defaults to 1Gi. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.storageClassName` | Specifies the StorageClassName to use when creating the PersistentVolumeClaim to hold the raw results. By default this is null, which will attempt to use the default storage class configured in the cluster. If there is no default class specified then this needs to be set. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.tolerations[].effect` | Effect indicates the taint effect to match. Empty means match all taint effects. When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.tolerations[].key` | Key is the taint key that the toleration applies to. Empty means match all taint keys. If the key is empty, operator must be Exists; this combination means to match all values and all keys. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.tolerations[].operator` | Operator represents a key's relationship to the value. Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category. Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators). | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.tolerations[].tolerationSeconds` | TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `rawResultStorage.tolerations[].value` | Value is the taint value the toleration matches to. If the operator is Exists, the value should be empty, otherwise just a regular string. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `remediationEnforcement` | Specifies what to do with remediations of Enforcement type. If left empty, this defaults to "off" which doesn't create nor apply any enforcement remediations. If set to "all" this creates any enforcement remediations it encounters. Subsequently, this can also be set to a specific type. e.g. setting it to "gatekeeper" will apply any enforcement remediations relevant to the Gatekeeper OPA system. These objects will annotated in the content itself with: complianceascode.io/enforcement-type: <type> | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `roles[]` | The list of roles to apply node-specific checks to. This will be translated to the standard Kubernetes role label node-role.kubernetes.io/<role name>. It's also possible to specify @all as a role, which will run a scan on all nodes by not specifying a node selector as we normally do. The usage of @all in OpenShift is discouraged as the operator won't be able to apply remediations unless roles are specified. Note that tolerations must still be configured for the opeartor to appropriately schedule scans. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `scanLimits (all map keys)` | ScanLimits allows to set the resource limits that the scan pods are allowed to use. By default, compliance operator will use sensible defaults (500Mi memory, 100m CPU for the scanner container and 200Mi memory with 100m CPU for the api-resource-collector container). | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `scanTolerations[].effect` | Effect indicates the taint effect to match. Empty means match all taint effects. When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `scanTolerations[].key` | Key is the taint key that the toleration applies to. Empty means match all taint keys. If the key is empty, operator must be Exists; this combination means to match all values and all keys. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `scanTolerations[].operator` | Operator represents a key's relationship to the value. Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category. Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators). | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `scanTolerations[].tolerationSeconds` | TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `scanTolerations[].value` | Value is the taint value the toleration matches to. If the operator is Exists, the value should be empty, otherwise just a regular string. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `schedule` | Defines a schedule for the scans to run. This is in cronjob format. Note the scan will still be triggered immediately, and the scheduled scans will start running only after the initial results are ready. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `showNotApplicable` | Determines whether to hide or show results that are not applicable. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `strictNodeScan` | Defines whether the scan should proceed if we're not able to scan all the nodes or not. true means that the operator should be strict and error out. false means that we don't need to be strict and we can proceed. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `suspend` | Defines if a schedule should be suspended and is a boolean value, defaulting to False. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `timeout` | Timeout is the maximum amount of time the scan can run. If the scan hasn't finished by then, it will be aborted. | Reads supplied content/configuration; does not execute the downstream controller action. |
-
-### tailoredprofiles view
-
-**Safe.** [tailoring and same-namespace resolution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/controller/tailoredprofile/tailoredprofile_controller.go) writes `status.id`, `outputRef`, `state`, `errorMessage` and `warnings` about local rule/variable validation and generated tailoring, not scan outcomes. `outputRef.namespace` names where the local output ConfigMap was written; it does not disclose its contents or grant access. [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/tailoredprofile_types.go) and [CEL rule loading and execution](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go) distinguish this configuration from actual ComplianceCheckResults.
-
-Scope and complete field source: [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_tailoredprofiles.yaml); [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/tailoredprofile_types.go). The manifest/read-only-policy conflict is recorded in [Opinion conflicts](#opinion-conflicts).
-
-Applied aggregation:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: tailoredprofiles.compliance.openshift.io-v1alpha1-view
-rules:
-- verbs:
-  - get
-  - list
-  - watch
-  apiGroups:
-  - compliance.openshift.io
-  resources:
-  - tailoredprofiles
-```
-
-| Field | Purpose | Why the view grant is safe |
-| --- | --- | --- |
-| `apiVersion` | API group and version identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `kind` | Custom-resource kind identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `metadata` | Standard metadata; see the common envelope inventory above. | Identity/bookkeeping only; the read cannot change behavior. |
-| `spec.description` | Description of tailored profile. It can't be empty. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.disableRules[].kind` | Specifies the type of rule reference: either "Rule" or "CustomRule". If not set, "Rule" is used by default. The "CustomRule" type is only applicable when referencing CustomRule resources in TailoredProfiles via enableRules. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.disableRules[].name` | Name of the rule that's being referenced | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.disableRules[].rationale` | Rationale of why this rule is being selected/deselected | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.enableRules[].kind` | Specifies the type of rule reference: either "Rule" or "CustomRule". If not set, "Rule" is used by default. The "CustomRule" type is only applicable when referencing CustomRule resources in TailoredProfiles via enableRules. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.enableRules[].name` | Name of the rule that's being referenced | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.enableRules[].rationale` | Rationale of why this rule is being selected/deselected | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.extends` | Points to the name of the profile to extend | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.manualRules[].kind` | Specifies the type of rule reference: either "Rule" or "CustomRule". If not set, "Rule" is used by default. The "CustomRule" type is only applicable when referencing CustomRule resources in TailoredProfiles via enableRules. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.manualRules[].name` | Name of the rule that's being referenced | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.manualRules[].rationale` | Rationale of why this rule is being selected/deselected | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.setValues[].name` | Name of the variable that's being referenced | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.setValues[].rationale` | Rationale of why this value is being tailored | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.setValues[].value` | Value of the variable being set | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `spec.title` | Title for the tailored profile. It can't be empty. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `status.errorMessage` | Validation or content-processing error text. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.id` | The XCCDF ID of the tailored profile | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.outputRef.name` | Name of the generated local output object. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.outputRef.namespace` | Namespace containing the generated tailoring ConfigMap. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.state` | The current state of the tailored profile | Only local reconciliation/validation state; no scan results or fetched inputs. |
-| `status.warnings` | Rule/variable reference or tailoring validation warnings. | Only local reconciliation/validation state; no scan results or fetched inputs. |
-
-### variables view
-
-**Safe.** [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/variable_types.go), [content variable import](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/profileparser/profileparser.go) and [variable consumption](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/cmd/manager/cel-scanner.go#L785-L830) show these are content defaults or authored tuning values. Reads do not evaluate checks or access host state. There is no observed-status/result field and no Secret-reference resolution into `value`.
-
-Scope and complete field source: [CRD definition](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/config/crd/bases/compliance.openshift.io_variables.yaml); [API fields](https://github.com/ComplianceAsCode/compliance-operator/blob/42057c5f3d42ae3362835e5404db1eb238fe302f/pkg/apis/compliance/v1alpha1/variable_types.go). The manifest/read-only-policy conflict is recorded in [Opinion conflicts](#opinion-conflicts).
-
-Applied aggregation:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  annotations:
-    security.openshift.io/namespace-escalation: "Safe"
-  labels:
-    rbac.authorization.k8s.io/aggregate-to-admin: "true"
-    rbac.authorization.k8s.io/aggregate-to-edit: "true"
-    rbac.authorization.k8s.io/aggregate-to-view: "true"
-  name: variables.compliance.openshift.io-v1alpha1-view
-rules:
-- verbs:
-  - get
-  - list
-  - watch
-  apiGroups:
-  - compliance.openshift.io
-  resources:
-  - variables
-```
-
-| Field | Purpose | Why the view grant is safe |
-| --- | --- | --- |
-| `apiVersion` | API group and version identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `description` | Human-readable benchmark description. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `id` | Benchmark or variable identifier. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `kind` | Custom-resource kind identifier. | Identity/bookkeeping only; the read cannot change behavior. |
-| `metadata` | Standard metadata; see the common envelope inventory above. | Identity/bookkeeping only; the read cannot change behavior. |
-| `selections[].description` | The string description of the selection | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `selections[].value` | The value of the variable | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `title` | Human-readable title. | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `type` | The type of the variable | Reads supplied content/configuration; does not execute the downstream controller action. |
-| `value` | The value of the variable | Reads supplied content/configuration; does not execute the downstream controller action. |
+None. All 36 roles are Escalating under the literal prompt. No aggregation labels remain.
 
 ## Cluster-scoped CRDs left unchanged
 
@@ -1554,6 +1631,6 @@ None. Every one of the 12 CRD directories maps to a CRD definition with `spec.sc
 
 ## Change and validation scope
 
-Classification totals: **28 Escalating**, **8 Safe**, **36 roles**. The twelve wildcard admin roles were already annotated Escalating and remain unchanged. The twelve edit and twelve view files receive the decisions above; only the eight Safe view files receive aggregation labels. Rules are preserved byte-for-byte as well as by parsed equality.
+Classification totals: **36 Escalating**, **0 Safe**, **36 roles**. The twelve wildcard admin roles were already annotated Escalating and remain unchanged. The twelve edit and twelve view files receive the decisions above; no role receives aggregation labels. Rules are preserved byte-for-byte as well as by parsed equality.
 
 Validation uses `python yaml.safe_load` on all 36 role YAMLs and all 12 source CRDs, exhaustive annotation/aggregation checks, structural and literal rule comparisons with origin/main, scope/role-count checks, and `git diff --check`. The YAML code blocks and local Markdown anchors are checked as well. OLM's Makefile lists unit/e2e and manifest-generation checks; its generator does not consume static-cluster-roles, and this change touches neither Go source nor generated OLM manifests. No cluster was used and the illustrative oc commands were not executed. Commit-integrity validation is run with the repository's `scripts/verify_commits.sh origin/main` after committing. No push is part of this task.
