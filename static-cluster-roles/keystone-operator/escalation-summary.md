@@ -143,8 +143,12 @@ These are source-derived reproduction instructions, not commands executed as
 part of this review. Use an administrator-prepared disposable OpenShift namespace
 `keystone-review` with a working local KeystoneAPI named `keystone`, initially
 one replica, its database/Memcached/Secrets and the reviewed operator. Its UID
-range must exclude 42425. The test user has only the opt-in API edit role below
-(plus any separately approved read access), and no direct SCC-use grant.
+range must exclude 42425. For this `oc patch` step, the test user needs the opt-in
+API edit role below **and `get` on `keystoneapis` in `keystone-review`**, because
+some oc/kubectl clients read the named object before sending the PATCH. For
+example, the administrator can additionally bind
+`keystoneapis.keystone.openstack.org-v1beta1-view` with a RoleBinding in that
+namespace. The test user must have no direct SCC-use grant.
 
 ```sh
 # As the delegated user: this single CR write requests another nonroot-v2 pod.
@@ -160,7 +164,11 @@ oc -n keystone-review get roles,rolebindings -o yaml
 ```
 
 Expected evidence is a Keystone pod admitted under `nonroot-v2` with UID 42425
-and an operator-created role/binding allowing that SCC. Admission failure or
+and an operator-created role/binding allowing that SCC. A `Forbidden` error
+saying the user cannot `get` `keystoneapis` means the client's preliminary read
+failed before the PATCH; correct the read permission and retry. This is distinct
+from a pod-admission failure after the CR update succeeds, which should be
+investigated through workload events and SCC admission errors. Admission failure or
 different deployed source must be investigated rather than treated as a
 successful reproduction. This example does not require exposing credentials
 or running a privileged container.
