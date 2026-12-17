@@ -1,11 +1,11 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: nbde.openshift.io-v1alpha1-admin
+  name: tangservers.nbde.openshift.io-v1alpha1-admin
 rules:
 - verbs:
   - "*"
   apiGroups:
-  - openshift.io
+  - nbde.openshift.io
   resources:
-  - nbde
+  - tangservers
