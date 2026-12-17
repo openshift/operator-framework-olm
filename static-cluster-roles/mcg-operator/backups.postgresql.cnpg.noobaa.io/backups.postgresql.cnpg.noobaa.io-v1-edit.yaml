@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: backups.postgresql.cnpg.noobaa.io-v1-edit
+rules:
+- verbs:
+  - create
+  - update
+  - patch
+  - delete
+  apiGroups:
+  - postgresql.cnpg.noobaa.io
+  resources:
+  - backups
