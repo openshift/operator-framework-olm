@@ -60,6 +60,14 @@ The eight additional Escalating decisions are manifest-policy decisions. Read ac
 
 The following are source-derived demonstrations, not commands executed against a cluster. Use an isolated authorized test cluster. `NS` is an administrator-provided watched namespace; `DELEGATE` is the user receiving the explicit grant. Where a controller needs existing inputs or a scheduled scan, the administrator supplies that fixture; edit-only examples do not assume read verbs or write privileges on another CRD. Observation commands marked Administrator use that administrator's credentials, not the tested role. Every effect remains bounded by the operator/operand service account's installed RBAC; these grants are not automatically cluster-admin.
 
+The five edit demonstrations that modify existing objects use direct HTTP PATCH requests because their roles grant `create/update/patch/delete`, without `get`. The named-resource form of `oc patch` first GETs the object and fails under these edit-only permissions. Before running a `curl` example, start this loopback proxy in a separate terminal using the same delegate's kubeconfig and context:
+
+```sh
+oc proxy --address=127.0.0.1 --port=8001
+```
+
+Keep the proxy running during the request, then stop it with Ctrl-C. It uses that kubeconfig's authentication and TLS configuration and does not add permissions. The `curl` commands below send merge PATCH requests directly to the known namespace, resource and administrator-supplied object name; they do not fetch the object first. Set `NS` in the terminal running `curl`.
+
 For each resource below, the admin role is Escalating independently because of its wildcard. Its finite opt-in alternative deliberately omits the wildcard while retaining the demonstrated edit/read path. Save each displayed alternative to the indicated filename and let a cluster administrator run the displayed create/bind commands. RoleBindings scope the direct CR access to `NS`; they do not sandbox the controller's downstream effects. No alternative has aggregation labels. These examples are documentation only and do not change the existing static role rules.
 
 ### compliancecheckresults edit
@@ -824,7 +832,10 @@ Manifest opinion: no dedicated operator end-user editor manifest exists for this
 **Edit demonstration.** The administrator supplies an existing Profile named reviewed-profile used by a scheduled CEL scan, plus a same-namespace CEL Rule node-inventory-proof whose inputs list nodes. The caller needs only Profile patch permission.
 
 ```sh
-oc -n "$NS" patch profiles.compliance.openshift.io reviewed-profile --type=merge -p '{"rules":["node-inventory-proof"]}'
+curl --fail-with-body --silent --show-error --request PATCH \
+  --header 'Content-Type: application/merge-patch+json' \
+  "http://127.0.0.1:8001/apis/compliance.openshift.io/v1alpha1/namespaces/$NS/profiles/reviewed-profile" \
+  --data '{"rules":["node-inventory-proof"]}'
 # On the next scheduled scan, the scanner loads this rule using its cluster-reader permissions.
 ```
 
@@ -955,7 +966,10 @@ Manifest opinion: no dedicated operator end-user editor manifest exists for this
 **Edit demonstration.** The administrator supplies an existing CEL Rule reviewed-rule selected by a scheduled CEL Profile. The patch changes only that Rule; the next scheduled scan executes it.
 
 ```sh
-oc -n "$NS" patch rules.compliance.openshift.io reviewed-rule --type=merge -p '{"scannerType":"CEL","checkType":"Platform","inputs":[{"name":"nodes","kubernetesInputSpec":{"apiVersion":"v1","resource":"nodes"}}],"expression":"nodes.items.size() > 0"}'
+curl --fail-with-body --silent --show-error --request PATCH \
+  --header 'Content-Type: application/merge-patch+json' \
+  "http://127.0.0.1:8001/apis/compliance.openshift.io/v1alpha1/namespaces/$NS/rules/reviewed-rule" \
+  --data '{"scannerType":"CEL","checkType":"Platform","inputs":[{"name":"nodes","kubernetesInputSpec":{"apiVersion":"v1","resource":"nodes"}}],"expression":"nodes.items.size() > 0"}'
 ```
 
 **Opt-in alternative for edit:** save as `compliance-approved-rules-edit.yaml`.
@@ -1234,7 +1248,10 @@ Manifest opinion: no dedicated operator end-user editor manifest exists for this
 **Edit demonstration.** The administrator provides a ScanSetting named reviewed-setting already referenced by a binding with a node profile. Patching it requeues that binding.
 
 ```sh
-oc -n "$NS" patch scansettings.compliance.openshift.io reviewed-setting --type=merge -p '{"roles":["@all"],"suspend":false}'
+curl --fail-with-body --silent --show-error --request PATCH \
+  --header 'Content-Type: application/merge-patch+json' \
+  "http://127.0.0.1:8001/apis/compliance.openshift.io/v1alpha1/namespaces/$NS/scansettings/reviewed-setting" \
+  --data '{"roles":["@all"],"suspend":false}'
 # The referencing binding regenerates scans with no role-based node selector.
 ```
 
@@ -1361,7 +1378,10 @@ Manifest opinion: [operator editor role](https://github.com/ComplianceAsCode/com
 **Edit demonstration.** The administrator supplies a TailoredProfile reviewed-tailoring already bound to a CEL scan and a same-namespace CustomRule node-inventory-proof that reads nodes. Only TailoredProfile patch is needed for the change below.
 
 ```sh
-oc -n "$NS" patch tailoredprofiles.compliance.openshift.io reviewed-tailoring --type=merge -p '{"spec":{"enableRules":[{"name":"node-inventory-proof","kind":"CustomRule","rationale":"Review cluster node inventory"}]}}'
+curl --fail-with-body --silent --show-error --request PATCH \
+  --header 'Content-Type: application/merge-patch+json' \
+  "http://127.0.0.1:8001/apis/compliance.openshift.io/v1alpha1/namespaces/$NS/tailoredprofiles/reviewed-tailoring" \
+  --data '{"spec":{"enableRules":[{"name":"node-inventory-proof","kind":"CustomRule","rationale":"Review cluster node inventory"}]}}'
 ```
 
 **Opt-in alternative for edit:** save as `compliance-approved-tailoredprofiles-edit.yaml`.
@@ -1498,7 +1518,10 @@ Manifest opinion: no dedicated operator end-user editor manifest exists for this
 
 ```sh
 oc auth can-i patch variables.compliance.openshift.io -n "$NS"
-oc -n "$NS" patch variables.compliance.openshift.io reviewed-variable --type=merge -p '{"value":"review-value"}'
+curl --fail-with-body --silent --show-error --request PATCH \
+  --header 'Content-Type: application/merge-patch+json' \
+  "http://127.0.0.1:8001/apis/compliance.openshift.io/v1alpha1/namespaces/$NS/variables/reviewed-variable" \
+  --data '{"value":"review-value"}'
 ```
 
 **Opt-in alternative for edit:** save as `compliance-approved-variables-edit.yaml`.
@@ -1631,6 +1654,6 @@ None. Every one of the 12 CRD directories maps to a CRD definition with `spec.sc
 
 ## Change and validation scope
 
-Classification totals: **36 Escalating**, **0 Safe**, **36 roles**. The twelve wildcard admin roles were already annotated Escalating and remain unchanged. The twelve edit and twelve view files receive the decisions above; no role receives aggregation labels. Rules are preserved byte-for-byte as well as by parsed equality.
+Classification totals: **36 Escalating**, **0 Safe**, **36 roles**. Against `origin/main`, the diff adds Escalating annotations to twelve edit and twelve view YAMLs and adds this summary: 25 changed files in total. The twelve wildcard admin roles were already annotated Escalating on main and remain unchanged. No aggregate-to labels are added or removed against main. Rules are preserved byte-for-byte as well as by parsed equality.
 
-Validation uses `python yaml.safe_load` on all 36 role YAMLs and all 12 source CRDs, exhaustive annotation/aggregation checks, structural and literal rule comparisons with origin/main, scope/role-count checks, and `git diff --check`. The YAML code blocks and local Markdown anchors are checked as well. OLM's Makefile lists unit/e2e and manifest-generation checks; its generator does not consume static-cluster-roles, and this change touches neither Go source nor generated OLM manifests. No cluster was used and the illustrative oc commands were not executed. Commit-integrity validation is run with the repository's `scripts/verify_commits.sh origin/main` after committing. No push is part of this task.
+Validation uses `python yaml.safe_load` on all 36 role YAMLs and all 12 source CRDs, exhaustive annotation/aggregation checks, structural and literal rule comparisons with origin/main, scope/role-count checks, and `git diff --check`. The YAML code blocks and local Markdown anchors are checked as well. OLM's Makefile lists unit/e2e and manifest-generation checks; its generator does not consume static-cluster-roles, and this change touches neither Go source nor generated OLM manifests. No real cluster was used. An isolated mock API that denies object GETs reproduced all five original `oc patch` failures and accepted all five direct PATCH examples through `oc proxy`, with no object GET and with each original payload preserved. The remaining seven edit create examples use `create`, the twelve view examples use their granted read verbs, and administrator-only observation/grant/cleanup commands use administrator credentials; they do not require this correction. Authorization introspection with `oc auth can-i` does not read the target CR. Commit-integrity validation is run with the repository's `scripts/verify_commits.sh origin/main` after committing.
