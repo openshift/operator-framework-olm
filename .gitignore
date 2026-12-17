@@ -471,3 +471,8 @@ scripts/**/*.crc.e2e.patch.yaml
 
 # unit test artifacts
 vendor/github.com/operator-framework/operator-registry/pkg/lib/indexer/index.Dockerfile*
+
+# keep static-cluster-roles exempt from other rules
+!/static-cluster-roles/
+!/static-cluster-roles/**
+
