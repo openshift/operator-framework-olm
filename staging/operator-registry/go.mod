@@ -192,3 +192,5 @@ replace (
 )
 
 replace github.com/operator-framework/api => ../api
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.17.6-sec.1
