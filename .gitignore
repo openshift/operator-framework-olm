@@ -454,6 +454,7 @@ apiserver.crt
 apiserver.key
 
 !vendor/**
+!openshift/vendor/**
 test/e2e-local.image.tar
 
 staging/*/vendor
