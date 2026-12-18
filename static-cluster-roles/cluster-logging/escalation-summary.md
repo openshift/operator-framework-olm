@@ -3,16 +3,26 @@
 Operator: [openshift/cluster-logging-operator](https://github.com/openshift/cluster-logging-operator).
 
 Operands: [ViaQ/vector](https://github.com/ViaQ/vector),
-[ViaQ/logging-fluentd](https://github.com/ViaQ/logging-fluentd) (5.9 collector),
+[ViaQ/logging-fluentd](https://github.com/ViaQ/logging-fluentd) (5.9 collector) (EOL as of Dec 2026),
 [ViaQ/log-file-metric-exporter](https://github.com/ViaQ/log-file-metric-exporter), and
-[openshift/logging-view-plugin](https://github.com/openshift/logging-view-plugin) (5.9 console plugin).
+[openshift/logging-view-plugin](https://github.com/openshift/logging-view-plugin) (5.9 console plugin) (EOL as of Dec 2026).
+
+## Lifecycle note
+
+The `logging.openshift.io/v1` ClusterLogging and ClusterLogForwarder APIs and
+the Logging 5.9 operands (Fluentd collector and logging-view-plugin) are
+**EOL as of Dec 2026**, per
+[cluster-logging-operator owner jcantrill's review](https://github.com/openshift/operator-framework-olm/pull/1487#discussion_r4968935198).
+Their static ClusterRoles stay classified **Escalating**, with no aggregation
+labels, so stale installations never aggregate these roles into admin/edit/view.
+The historical source evidence and classifications below are retained.
 
 ## Summary
 
 | CRD | edit | view |
 | --- | --- | --- |
-| clusterloggings.logging.openshift.io | [Escalating](#clusterloggings-edit) | [Escalating](#clusterloggings-view) |
-| clusterlogforwarders.logging.openshift.io | [Escalating](#logging-clusterlogforwarders-edit) | [Escalating](#logging-clusterlogforwarders-view) |
+| clusterloggings.logging.openshift.io (EOL as of Dec 2026) | [Escalating](#clusterloggings-edit) | [Escalating](#clusterloggings-view) |
+| clusterlogforwarders.logging.openshift.io (EOL as of Dec 2026) | [Escalating](#logging-clusterlogforwarders-edit) | [Escalating](#logging-clusterlogforwarders-view) |
 | clusterlogforwarders.observability.openshift.io | [Escalating](#observability-clusterlogforwarders-edit) | [Escalating](#observability-clusterlogforwarders-view) |
 | logfilemetricexporters.logging.openshift.io | [Escalating](#logfilemetricexporters-edit) | [Escalating](#logfilemetricexporters-view) |
 
@@ -47,9 +57,9 @@ The 5.9 source is used for those APIs, rather than treating their removal as saf
 | Operator, master | `1a1a8b37e37b6d5bc69f79a4698fcac06ddde4e2` | [CSV](https://github.com/openshift/cluster-logging-operator/blob/1a1a8b37e37b6d5bc69f79a4698fcac06ddde4e2/bundle/manifests/cluster-logging.clusterserviceversion.yaml) |
 | Vector, v0.54.0-rh | `58652a1dba18f21d68bb5b56cbf34e211c053528` | [Image name and command](https://github.com/ViaQ/vector/blob/58652a1dba18f21d68bb5b56cbf34e211c053528/Dockerfile.art); [release mapping](https://github.com/ViaQ/vector/blob/079dffab1687dd3e091e662c29895fc18152f126/README.md) explicitly names CLO as its deployer |
 | Vector, release-5.9 | `b5243626f3b5fc167a88aed44e1cb6eb7c3c4cda` | Same release mapping; [agent workload](https://github.com/ViaQ/vector/blob/b5243626f3b5fc167a88aed44e1cb6eb7c3c4cda/distribution/kubernetes/vector-agent/daemonset.yaml) |
-| Fluentd, v1.16.x | `2de5169e0376411b9fecf4e6171efdf8707ec655` | [Image label](https://github.com/ViaQ/logging-fluentd/blob/2de5169e0376411b9fecf4e6171efdf8707ec655/fluentd/Dockerfile); [README release mapping](https://github.com/ViaQ/logging-fluentd/blob/07112d8223d8d6d2113172a89c9307d673caf603/README.md) identifies CLO and Logging 5.9 |
+| Fluentd, v1.16.x (EOL as of Dec 2026) | `2de5169e0376411b9fecf4e6171efdf8707ec655` | [Image label](https://github.com/ViaQ/logging-fluentd/blob/2de5169e0376411b9fecf4e6171efdf8707ec655/fluentd/Dockerfile); [README release mapping](https://github.com/ViaQ/logging-fluentd/blob/07112d8223d8d6d2113172a89c9307d673caf603/README.md) identifies CLO and Logging 5.9 |
 | Log File Metric Exporter, main | `8990e882a7f597deb843eb7ac042503c53cc2b3d` | [Image label and executable](https://github.com/ViaQ/log-file-metric-exporter/blob/8990e882a7f597deb843eb7ac042503c53cc2b3d/Dockerfile) match [the operator factory](https://github.com/openshift/cluster-logging-operator/blob/1a1a8b37e37b6d5bc69f79a4698fcac06ddde4e2/internal/metrics/logfilemetricexporter/factory.go) |
-| Logging View Plugin, release-5.9 | `805daf5b9cb200441527eae08f44c6182b97b24b` | [Plugin module](https://github.com/openshift/logging-view-plugin/blob/805daf5b9cb200441527eae08f44c6182b97b24b/go.mod), [deployment instructions](https://github.com/openshift/logging-view-plugin/blob/805daf5b9cb200441527eae08f44c6182b97b24b/README.md), and [CLO image selection](https://github.com/openshift/cluster-logging-operator/blob/119cdfad47b0547a2a0babf314c0d0ac3d50dd5b/internal/visualization/console/config.go) with the CSV's RELATED_IMAGE_LOGGING_CONSOLE_PLUGIN |
+| Logging View Plugin, release-5.9 (EOL as of Dec 2026) | `805daf5b9cb200441527eae08f44c6182b97b24b` | [Plugin module](https://github.com/openshift/logging-view-plugin/blob/805daf5b9cb200441527eae08f44c6182b97b24b/go.mod), [deployment instructions](https://github.com/openshift/logging-view-plugin/blob/805daf5b9cb200441527eae08f44c6182b97b24b/README.md), and [CLO image selection](https://github.com/openshift/cluster-logging-operator/blob/119cdfad47b0547a2a0babf314c0d0ac3d50dd5b/internal/visualization/console/config.go) with the CSV's RELATED_IMAGE_LOGGING_CONSOLE_PLUGIN |
 
 Optional legacy Elasticsearch/Kibana are delegated through CRs to
 [openshift/elasticsearch-operator](https://github.com/openshift/elasticsearch-operator)
@@ -123,6 +133,8 @@ read-only delegation, use the separately described opt-in reader instead.
 
 <a id="clusterloggings-edit"></a>
 ## clusterloggings.logging.openshift.io-v1-edit — Escalating
+
+**(EOL as of Dec 2026)**
 
 Admin is Escalating by wildcard; edit is Escalating under rules 4 and 5.
 
@@ -215,6 +227,8 @@ oc -n openshift-logging create rolebinding approved-clusterlogging-editor \
 <a id="clusterloggings-view"></a>
 ### clusterloggings.logging.openshift.io-v1-view — Escalating
 
+**(EOL as of Dec 2026)**
+
 The unaggregated [operator viewer role](https://github.com/openshift/cluster-logging-operator/blob/119cdfad47b0547a2a0babf314c0d0ac3d50dd5b/config/rbac/clusterlogging_viewer_role.yaml)
 requires rule 4's verdict. Reading spec/status does not start a collector or mutate
 the Namespace/SCC. This is conflict C1 below, not a demonstrated runtime read exploit.
@@ -224,6 +238,8 @@ demonstrates the newly delegated API read, not a secret read.
 
 <a id="logging-clusterlogforwarders-edit"></a>
 ## clusterlogforwarders.logging.openshift.io-v1-edit — Escalating
+
+**(EOL as of Dec 2026)**
 
 Admin is Escalating by wildcard; edit is Escalating under rules 4 and 5.
 
@@ -296,6 +312,8 @@ oc -n openshift-logging create rolebinding approved-legacy-forwarder-editor \
 
 <a id="logging-clusterlogforwarders-view"></a>
 ### clusterlogforwarders.logging.openshift.io-v1-view — Escalating
+
+**(EOL as of Dec 2026)**
 
 Rule 4 applies to the [unaggregated viewer](https://github.com/openshift/cluster-logging-operator/blob/119cdfad47b0547a2a0babf314c0d0ac3d50dd5b/config/rbac/clusterlogforwarder_viewer_role.yaml).
 The three read verbs cannot change routes, read referenced Secret contents, or
