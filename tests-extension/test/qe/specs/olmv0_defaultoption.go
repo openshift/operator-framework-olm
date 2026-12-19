@@ -568,9 +568,9 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 optional should", func() {
 		exutil.SkipBaselineCaps(oc, "None")
 
 		buildDir := exutil.FixturePath("testdata", "olm")
-		cmTemplate := filepath.Join(buildDir, "cm-csv-sample-24387.yaml")
-		cmModifiedTemplate := filepath.Join(buildDir, "cm-csv-sample-24387-modified.yaml")
-		csTemplate := filepath.Join(buildDir, "catalogsource-configmap.yaml")
+		fixture := filepath.Join(buildDir, "cm-csv-sample-24387.yaml")
+		modifiedFixture := filepath.Join(buildDir, "cm-csv-sample-24387-modified.yaml")
+		csTemplate := filepath.Join(buildDir, "catalogsource-image.yaml")
 		subFile := filepath.Join(buildDir, "olm-subscription.yaml")
 		ogTemplate := filepath.Join(buildDir, "operatorgroup.yaml")
 
@@ -578,23 +578,13 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 optional should", func() {
 		itName := g.CurrentSpecReport().FullText()
 		dr.AddIr(itName)
 
-		cm := olmv0util.ConfigMapDescription{
-			Name:      "cm-sample-24387",
-			Namespace: oc.Namespace(),
-			Template:  cmTemplate,
-		}
-		cmModified := olmv0util.ConfigMapDescription{
-			Name:      "cm-sample-24387-modified",
-			Namespace: oc.Namespace(),
-			Template:  cmModifiedTemplate,
-		}
 		cs := olmv0util.CatalogSourceDescription{
 			Name:        "cs-24387",
 			Namespace:   oc.Namespace(),
 			DisplayName: "OLM QE Operators",
 			Publisher:   "bandrade",
-			SourceType:  "configmap",
-			Address:     cm.Name,
+			SourceType:  "grpc",
+			Address:     "", //set below to the in-cluster built FBC catalog image
 			Template:    csTemplate,
 		}
 		csModified := olmv0util.CatalogSourceDescription{
@@ -602,8 +592,8 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 optional should", func() {
 			Namespace:   oc.Namespace(),
 			DisplayName: "OLM QE Operators Modified",
 			Publisher:   "bandrade",
-			SourceType:  "configmap",
-			Address:     cmModified.Name,
+			SourceType:  "grpc",
+			Address:     "", //set below to the in-cluster built FBC catalog image
 			Template:    csTemplate,
 		}
 		og := olmv0util.OperatorGroupDescription{
@@ -636,18 +626,18 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 optional should", func() {
 			SingleNamespace:        true,
 		}
 
-		defer cm.Delete(itName, dr)
-		defer cmModified.Delete(itName, dr)
 		defer cs.Delete(itName, dr)
 		defer csModified.Delete(itName, dr)
-		cm.Create(oc, itName, dr)
+		g.By("Build the FBC catalog image carrying the original sample-operator bundle")
+		cs.Address = olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), cs.Name, fixture)
 		cs.CreateWithCheck(oc, itName, dr)
 		og.CreateWithCheck(oc, itName, dr)
 		sub.Create(oc, itName, dr)
 		sub.Delete(itName, dr)
 		sub.DeleteCSV(itName, dr)
 
-		cmModified.Create(oc, itName, dr)
+		g.By("Build the FBC catalog image carrying the sample-operator bundle with the modified CRD")
+		csModified.Address = olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), csModified.Name, modifiedFixture)
 		csModified.CreateWithCheck(oc, itName, dr)
 		subModified.Create(oc, itName, dr)
 
@@ -874,26 +864,34 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 optional should", func() {
 
 	g.It("PolarionID:24055-[OTP][Skipped:Disconnected]Check for defaultChannel mandatory field when having multiple channels", func() {
 		olmBaseDir := exutil.FixturePath("testdata", "olm")
-		cmWithoutDefault := filepath.Join(olmBaseDir, "configmap-without-defaultchannel.yaml")
-		cmWithDefault := filepath.Join(olmBaseDir, "configmap-with-defaultchannel.yaml")
-		csNamespaced := filepath.Join(olmBaseDir, "catalogsource-namespace.yaml")
+		withoutDefaultFixture := filepath.Join(olmBaseDir, "configmap-without-defaultchannel.yaml")
+		withDefaultFixture := filepath.Join(olmBaseDir, "configmap-with-defaultchannel.yaml")
+		catsrcImageTemplate := filepath.Join(olmBaseDir, "catalogsource-image.yaml")
+
+		dr := make(olmv0util.DescriberResrouce)
+		itName := g.CurrentSpecReport().FullText()
+		dr.AddIr(itName)
 
 		namespace := "scenario3"
 		defer olmv0util.RemoveNamespace(namespace, oc)
 
 		_, err := oc.WithoutNamespace().AsAdmin().Run("create").Args("ns", namespace).Output()
 		o.Expect(err).NotTo(o.HaveOccurred())
-
-		_, err = oc.WithoutNamespace().AsAdmin().Run("create").Args("-f", cmWithoutDefault).Output()
-		o.Expect(err).NotTo(o.HaveOccurred())
-
 		cs := olmv0util.CatalogSourceDescription{
-			Name:      "scenario3",
-			Namespace: "scenario3",
+			Name:        "scenario3",
+			Namespace:   "scenario3",
+			DisplayName: "Scenario 3 Operators",
+			Publisher:   "Red Hat",
+			SourceType:  "grpc",
+			Template:    catsrcImageTemplate,
 		}
-		_, err = oc.WithoutNamespace().AsAdmin().Run("create").Args("-f", csNamespaced).Output()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		cs.SetSCCRestricted(oc)
+		g.By("Build the FBC catalog image whose packages lack a defaultChannel")
+		// opm serve rejects packages that declare multiple channels without a
+		// defaultChannel, so the registry pod crashloops at startup; the
+		// serve cache validation is skipped to let the image build succeed.
+		invalidCatalogImage := olmv0util.BuildFBCCatalogFromLegacyFixture(oc, namespace, cs.Name, withoutDefaultFixture, olmv0util.SkipServeValidation())
+		cs.Address = invalidCatalogImage
+		cs.Create(oc, itName, dr)
 
 		err = wait.PollUntilContextTimeout(context.TODO(), 30*time.Second, 180*time.Second, false, func(ctx context.Context) (bool, error) {
 			output, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("pods", "-l", "olm.catalogSource=scenario3", "-n", "scenario3").Output()
@@ -904,8 +902,9 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 optional should", func() {
 		})
 		exutil.AssertWaitPollNoErr(err, "pod of olm.catalogSource=scenario3 is not CrashLoopBackOff")
 
-		_, err = oc.WithoutNamespace().AsAdmin().Run("apply").Args("-f", cmWithDefault).Output()
-		o.Expect(err).NotTo(o.HaveOccurred())
+		g.By("Build the FBC catalog image whose packages declare a defaultChannel")
+		validCatalogImage := olmv0util.BuildFBCCatalogFromLegacyFixture(oc, namespace, cs.Name+"-fixed", withDefaultFixture)
+		cs.UpdateCatalogSourceImage(oc, validCatalogImage)
 
 		err = wait.PollUntilContextTimeout(context.TODO(), 30*time.Second, 180*time.Second, false, func(ctx context.Context) (bool, error) {
 			output, err := oc.AsAdmin().WithoutNamespace().Run("get").Args("pods", "-l", "olm.catalogSource=scenario3", "-n", "scenario3").Output()

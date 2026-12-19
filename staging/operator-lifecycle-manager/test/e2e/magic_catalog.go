@@ -7,6 +7,7 @@ import (
 
 	operatorsv1alpha1 "github.com/operator-framework/api/pkg/operators/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	k8serror "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -31,6 +32,10 @@ type MagicCatalog struct {
 	configMapName    string
 	serviceName      string
 	podName          string
+	// priority, when set, is applied to the CatalogSource at creation so
+	// subscribers observe the intended priority immediately, without a
+	// post-create update window at the default priority.
+	priority *int
 }
 
 // NewMagicCatalog creates an object that can deploy an arbitrary file-based catalog given by the FileBasedCatalogProvider
@@ -68,6 +73,7 @@ func (c *MagicCatalog) DeployCatalog(ctx context.Context) error {
 	resourcesInOrderOfDeployment := []k8scontrollerclient.Object{
 		c.makeConfigMap(),
 		c.makeCatalogSourcePod(),
+		c.makeCatalogNetworkPolicy(),
 		c.makeCatalogService(),
 		c.makeCatalogSource(),
 	}
@@ -128,6 +134,7 @@ func (c *MagicCatalog) UndeployCatalog(ctx context.Context) []error {
 		c.makeCatalogSource(),
 		c.makeCatalogService(),
 		c.makeCatalogSourcePod(),
+		c.makeCatalogNetworkPolicy(),
 		c.makeConfigMap(),
 	}
 	return c.undeployCatalog(ctx, resourcesInOrderOfDeletion)
@@ -210,6 +217,35 @@ func (c *MagicCatalog) makeCatalogService() *corev1.Service {
 	}
 }
 
+// makeCatalogNetworkPolicy allows ingress to the opm serve pod on the catalog
+// port from any source. Namespaces that enforce a default-deny NetworkPolicy
+// otherwise drop connections to test-created catalogs; the operator grants
+// its own registry pods the same allowance.
+func (c *MagicCatalog) makeCatalogNetworkPolicy() *networkingv1.NetworkPolicy {
+	return &networkingv1.NetworkPolicy{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      c.name + "-netpol",
+			Namespace: c.namespace,
+		},
+		Spec: networkingv1.NetworkPolicySpec{
+			PodSelector: metav1.LabelSelector{
+				MatchLabels: c.makeCatalogSourcePodLabels(),
+			},
+			Ingress: []networkingv1.NetworkPolicyIngressRule{
+				{
+					Ports: []networkingv1.NetworkPolicyPort{
+						{
+							Protocol: ptr.To(corev1.ProtocolTCP),
+							Port:     ptr.To(intstr.FromInt32(catalogServicePort)),
+						},
+					},
+				},
+			},
+			PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeIngress},
+		},
+	}
+}
+
 func (c *MagicCatalog) makeConfigMap() *corev1.ConfigMap {
 	isImmutable := true
 	return &corev1.ConfigMap{
@@ -239,19 +275,27 @@ func (c *MagicCatalog) makeConfigMap() *corev1.ConfigMap {
 	}
 }
 
+func (c *MagicCatalog) SetPriority(priority int) {
+	c.priority = &priority
+}
+
 func (c *MagicCatalog) makeCatalogSource() *operatorsv1alpha1.CatalogSource {
+	spec := operatorsv1alpha1.CatalogSourceSpec{
+		SourceType: operatorsv1alpha1.SourceTypeGrpc,
+		Address:    fmt.Sprintf("%s.%s.svc:50051", c.serviceName, c.namespace),
+		GrpcPodConfig: &operatorsv1alpha1.GrpcPodConfig{
+			SecurityContextConfig: operatorsv1alpha1.Restricted,
+		},
+	}
+	if c.priority != nil {
+		spec.Priority = *c.priority
+	}
 	return &operatorsv1alpha1.CatalogSource{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      c.name,
 			Namespace: c.namespace,
 		},
-		Spec: operatorsv1alpha1.CatalogSourceSpec{
-			SourceType: operatorsv1alpha1.SourceTypeGrpc,
-			Address:    fmt.Sprintf("%s.%s.svc:50051", c.serviceName, c.namespace),
-			GrpcPodConfig: &operatorsv1alpha1.GrpcPodConfig{
-				SecurityContextConfig: operatorsv1alpha1.Restricted,
-			},
-		},
+		Spec: spec,
 	}
 }
 
@@ -322,7 +366,10 @@ func (c *MagicCatalog) makeCatalogSourcePod() *corev1.Pod {
 							Drop: []corev1.Capability{"ALL"},
 						},
 						RunAsNonRoot: ptr.To(bool(true)),
-						RunAsUser:    ptr.To(int64(1001)),
+						// Leave the UID to admission: the opm image
+						// declares its own non-root user, and a fixed UID
+						// can conflict with UID-assigning SCCs on clusters
+						// like OpenShift.
 					},
 					ImagePullPolicy:          corev1.PullAlways,
 					TerminationMessagePolicy: corev1.TerminationMessageFallbackToLogsOnError,

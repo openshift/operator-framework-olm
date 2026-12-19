@@ -485,29 +485,24 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 			itName              = g.CurrentSpecReport().FullText()
 			buildPruningBaseDir = exutil.FixturePath("testdata", "olm")
 			ogTemplate          = filepath.Join(buildPruningBaseDir, "operatorgroup.yaml")
-			cmNcTemplate        = filepath.Join(buildPruningBaseDir, "cm-namespaceconfig.yaml")
-			catsrcCmTemplate    = filepath.Join(buildPruningBaseDir, "catalogsource-configmap.yaml")
+			ncFixture           = filepath.Join(buildPruningBaseDir, "cm-namespaceconfig.yaml")
+			catsrcImageTemplate = filepath.Join(buildPruningBaseDir, "catalogsource-image.yaml")
 			subTemplate         = filepath.Join(buildPruningBaseDir, "olm-subscription.yaml")
 			og                  = olmv0util.OperatorGroupDescription{
 				Name:      "og-singlenamespace",
 				Namespace: "",
 				Template:  ogTemplate,
 			}
-			cmNc = olmv0util.ConfigMapDescription{
-				Name:      "cm-community-namespaceconfig-operators",
-				Namespace: "", //must be set in iT
-				Template:  cmNcTemplate,
-			}
-			catsrcNc = olmv0util.CatalogSourceDescription{
+			catsrc = olmv0util.CatalogSourceDescription{
 				Name:        "catsrc-community-namespaceconfig-operators",
 				Namespace:   "", //must be set in iT
 				DisplayName: "Community namespaceconfig Operators",
 				Publisher:   "Community",
-				SourceType:  "configmap",
-				Address:     "cm-community-namespaceconfig-operators",
-				Template:    catsrcCmTemplate,
+				SourceType:  "grpc",
+				Address:     "", //set in It to the in-cluster built FBC catalog image
+				Template:    catsrcImageTemplate,
 			}
-			subNc = olmv0util.SubscriptionDescription{
+			sub = olmv0util.SubscriptionDescription{
 				SubName:                "namespace-configuration-operator",
 				Namespace:              "", //must be set in iT
 				Channel:                "alpha",
@@ -516,18 +511,14 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 				CatalogSourceName:      "catsrc-community-namespaceconfig-operators",
 				CatalogSourceNamespace: "", //must be set in iT
 				StartingCSV:            "",
-				CurrentCSV:             "namespace-configuration-operator.v0.1.0", //it matches to that in cm, so set it.
+				CurrentCSV:             "namespace-configuration-operator.v0.1.0", //it matches to that in the fixture, so set it.
 				InstalledCSV:           "",
 				Template:               subTemplate,
 				SingleNamespace:        true,
 			}
-			cm     = cmNc
-			catsrc = catsrcNc
-			sub    = subNc
 		)
 
 		oc.SetupProject() // project and its resource are deleted automatically when out of It, so no need derfer or AfterEach
-		cm.Namespace = oc.Namespace()
 		catsrc.Namespace = oc.Namespace()
 		sub.Namespace = oc.Namespace()
 		sub.CatalogSourceNamespace = catsrc.Namespace
@@ -536,22 +527,35 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 		g.By("Create og")
 		og.Create(oc, itName, dr)
 
-		g.By("Create configmap of csv")
-		cm.Create(oc, itName, dr)
-
 		g.By("Get minKubeVersionRequired and kubeVersionUpdated")
-		output := olmv0util.GetResource(oc, exutil.AsUser, exutil.WithoutNamespace, "cm", cm.Name, "-n", cm.Namespace, "-o=json")
-		csvDesc := strings.TrimSuffix(strings.TrimSpace(strings.SplitN(strings.SplitN(output, "\"clusterServiceVersions\": ", 2)[1], "\"customResourceDefinitions\":", 2)[0]), ",")
-		o.Expect(strings.Contains(csvDesc, "minKubeVersion:")).To(o.BeTrue())
-		minKubeVersionRequired := strings.TrimSpace(strings.SplitN(strings.SplitN(csvDesc, "minKubeVersion:", 2)[1], "\\n", 2)[0])
+		csvManifests := olmv0util.ReadLegacyFixtureCSVManifests(ncFixture, catsrc.Name, oc.Namespace())
+		minKubeVersionRequired := ""
+		for _, manifest := range csvManifests {
+			if idx := strings.Index(string(manifest), "minKubeVersion: "); idx >= 0 {
+				rest := string(manifest)[idx+len("minKubeVersion: "):]
+				minKubeVersionRequired = strings.TrimSpace(strings.SplitN(rest, "\n", 2)[0])
+				break
+			}
+		}
+		o.Expect(minKubeVersionRequired).NotTo(o.BeEmpty(), "no minKubeVersion found in fixture %s", ncFixture)
 		kubeVersionUpdated := olmv0util.GenerateUpdatedKubernatesVersion(oc)
 		e2e.Logf("the kubeVersionUpdated version is %s, and minKubeVersionRequired is %s", kubeVersionUpdated, minKubeVersionRequired)
+
+		g.By("Build the FBC catalog image carrying the original minKubeVersion")
+		originalCatalogImage := olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), catsrc.Name, ncFixture)
+		catsrc.Address = originalCatalogImage
 
 		g.By("Create catalog source")
 		catsrc.CreateWithCheck(oc, itName, dr)
 
+		g.By("Build the FBC catalog image with the minKubeVersion greater than the cluster KubeVersion")
+		bumpedCatalogImage := olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), catsrc.Name+"-bumped", ncFixture,
+			olmv0util.WithCSVTransform(func(csv []byte) []byte {
+				return []byte(strings.ReplaceAll(string(csv), "minKubeVersion: "+minKubeVersionRequired, "minKubeVersion: "+kubeVersionUpdated))
+			}))
+
 		g.By("Update the minKubeVersion greater than the cluster KubeVersion")
-		cm.Patch(oc, fmt.Sprintf("{\"data\": {\"clusterServiceVersions\": %s}}", strings.ReplaceAll(csvDesc, "minKubeVersion: "+minKubeVersionRequired, "minKubeVersion: "+kubeVersionUpdated)))
+		catsrc.UpdateCatalogSourceImage(oc, bumpedCatalogImage)
 
 		g.By("Create sub with greater KubeVersion")
 		sub.Create(oc, itName, dr)
@@ -560,7 +564,7 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 		g.By("Remove sub and csv and update the minKubeVersion to orignl")
 		sub.Delete(itName, dr)
 		sub.GetCSV().Delete(itName, dr)
-		cm.Patch(oc, fmt.Sprintf("{\"data\": {\"clusterServiceVersions\": %s}}", csvDesc))
+		catsrc.UpdateCatalogSourceImage(oc, originalCatalogImage)
 
 		g.By("Create sub with orignal KubeVersion")
 		sub.Create(oc, itName, dr)
@@ -586,8 +590,8 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 			itName              = g.CurrentSpecReport().FullText()
 			buildPruningBaseDir = exutil.FixturePath("testdata", "olm")
 			ogTemplate          = filepath.Join(buildPruningBaseDir, "operatorgroup.yaml")
-			cmNcTemplate        = filepath.Join(buildPruningBaseDir, "cm-namespaceconfig.yaml")
-			catsrcCmTemplate    = filepath.Join(buildPruningBaseDir, "catalogsource-configmap.yaml")
+			ncFixture           = filepath.Join(buildPruningBaseDir, "cm-namespaceconfig.yaml")
+			catsrcImageTemplate = filepath.Join(buildPruningBaseDir, "catalogsource-image.yaml")
 			subTemplate         = filepath.Join(buildPruningBaseDir, "olm-subscription.yaml")
 			og                  = olmv0util.OperatorGroupDescription{
 				Name:      "og-singlenamespace",
@@ -595,19 +599,14 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 				Template:  ogTemplate,
 			}
 			skippedVersion = "namespace-configuration-operator.v0.0.2"
-			cmNc           = olmv0util.ConfigMapDescription{
-				Name:      "cm-community-namespaceconfig-operators",
-				Namespace: "", //must be set in iT
-				Template:  cmNcTemplate,
-			}
-			catsrcNc = olmv0util.CatalogSourceDescription{
+			catsrcNc       = olmv0util.CatalogSourceDescription{
 				Name:        "catsrc-community-namespaceconfig-operators",
 				Namespace:   "", //must be set in iT
 				DisplayName: "Community namespaceconfig Operators",
 				Publisher:   "Community",
-				SourceType:  "configmap",
-				Address:     "cm-community-namespaceconfig-operators",
-				Template:    catsrcCmTemplate,
+				SourceType:  "grpc",
+				Address:     "", //set in It to the in-cluster built FBC catalog image
+				Template:    catsrcImageTemplate,
 			}
 			subNc = olmv0util.SubscriptionDescription{
 				SubName:                "namespace-configuration-operator",
@@ -623,13 +622,11 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 				Template:               subTemplate,
 				SingleNamespace:        true,
 			}
-			cm     = cmNc
 			catsrc = catsrcNc
 			sub    = subNc
 		)
 
 		oc.SetupProject() // project and its resource are deleted automatically when out of It, so no need derfer or AfterEach
-		cm.Namespace = oc.Namespace()
 		catsrc.Namespace = oc.Namespace()
 		sub.Namespace = oc.Namespace()
 		sub.CatalogSourceNamespace = catsrc.Namespace
@@ -638,8 +635,8 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 		g.By("Create og")
 		og.Create(oc, itName, dr)
 
-		g.By("Create configmap of csv")
-		cm.Create(oc, itName, dr)
+		g.By("Build the FBC catalog image carrying the namespace-configuration-operator bundles")
+		catsrc.Address = olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), catsrc.Name, ncFixture)
 
 		g.By("Create catalog source")
 		catsrc.CreateWithCheck(oc, itName, dr)
@@ -3723,28 +3720,23 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 			itName              = g.CurrentSpecReport().FullText()
 			buildPruningBaseDir = exutil.FixturePath("testdata", "olm")
 			ogTemplate          = filepath.Join(buildPruningBaseDir, "operatorgroup.yaml")
-			cmWrong             = filepath.Join(buildPruningBaseDir, "cm-21824-wrong.yaml")
-			cmCorrect           = filepath.Join(buildPruningBaseDir, "cm-21824-correct.yaml")
-			catsrcCmTemplate    = filepath.Join(buildPruningBaseDir, "catalogsource-configmap.yaml")
+			wrongFixture        = filepath.Join(buildPruningBaseDir, "cm-21824-wrong.yaml")
+			correctFixture      = filepath.Join(buildPruningBaseDir, "cm-21824-correct.yaml")
+			catsrcImageTemplate = filepath.Join(buildPruningBaseDir, "catalogsource-image.yaml")
 			subTemplate         = filepath.Join(buildPruningBaseDir, "olm-subscription.yaml")
 			og                  = olmv0util.OperatorGroupDescription{
 				Name:      "og-singlenamespace",
 				Namespace: "",
 				Template:  ogTemplate,
 			}
-			cm = olmv0util.ConfigMapDescription{
-				Name:      "cm-21824",
-				Namespace: "",
-				Template:  cmWrong,
-			}
 			catsrc = olmv0util.CatalogSourceDescription{
 				Name:        "catsrc-21824",
 				Namespace:   "",
 				DisplayName: "21824 Operators",
 				Publisher:   "olmqe",
-				SourceType:  "configmap",
-				Address:     "cm-21824",
-				Template:    catsrcCmTemplate,
+				SourceType:  "grpc",
+				Address:     "", //set in It to the in-cluster built FBC catalog image
+				Template:    catsrcImageTemplate,
 			}
 			sub = olmv0util.SubscriptionDescription{
 				SubName:                "kubeturbo21824-operator-21824",
@@ -3760,7 +3752,6 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 		)
 
 		oc.SetupProject()
-		cm.Namespace = oc.Namespace()
 		catsrc.Namespace = oc.Namespace()
 		sub.Namespace = oc.Namespace()
 		sub.CatalogSourceNamespace = catsrc.Namespace
@@ -3769,26 +3760,17 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 		g.By("Create og")
 		og.Create(oc, itName, dr)
 
-		g.By("Create cm with wrong crd")
-		cm.Create(oc, itName, dr)
+		g.By("Build the FBC catalog image whose CSV owns a CRD missing from the bundle")
+		wrongCatalogImage := olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), catsrc.Name, wrongFixture)
+		catsrc.Address = wrongCatalogImage
 
 		g.By("Create catalog source")
-		catsrc.Create(oc, itName, dr)
+		catsrc.CreateWithCheck(oc, itName, dr)
 
 		g.By("Create sub and cannot succeed")
 		sub.CreateWithoutCheck(oc, itName, dr)
-		err := wait.PollUntilContextTimeout(context.TODO(), 15*time.Second, 360*time.Second, false, func(ctx context.Context) (bool, error) {
-			subStatus := olmv0util.GetResource(oc, exutil.AsAdmin, exutil.WithoutNamespace, "sub", sub.SubName, "-n", sub.Namespace, "-o=jsonpath={.status.conditions[*].message}")
-			e2e.Logf("subscription status: %s", subStatus)
-			if strings.Contains(subStatus, "invalid") {
-				return true, nil
-			}
-			return false, nil
-		})
-		exutil.AssertWaitPollNoErr(err, fmt.Sprintf("status.conditions of sub %s doesn't have expect meesage", sub.SubName))
-
 		sub.FindInstalledCSV(oc, itName, dr)
-		err = wait.PollUntilContextTimeout(context.TODO(), 15*time.Second, 360*time.Second, false, func(ctx context.Context) (bool, error) {
+		err := wait.PollUntilContextTimeout(context.TODO(), 15*time.Second, 360*time.Second, false, func(ctx context.Context) (bool, error) {
 			csvPhase := olmv0util.GetResource(oc, exutil.AsAdmin, exutil.WithoutNamespace, "csv", sub.InstalledCSV, "-n", sub.Namespace, "-o=jsonpath={.status.requirementStatus}")
 			e2e.Logf("csv phase: %s", csvPhase)
 			if strings.Contains(csvPhase, "NotPresent") {
@@ -3799,15 +3781,12 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 within a namespace", func() {
 		exutil.AssertWaitPollNoErr(err, fmt.Sprintf("status.requirementStatus of csv %s is not correct", sub.InstalledCSV))
 		sub.Delete(itName, dr)
 		sub.DeleteCSV(itName, dr)
-		cm.Delete(itName, dr)
 		catsrc.Delete(itName, dr)
 
-		g.By("update cm to correct crd")
-		cm.Name = "cm-21824-correct"
-		cm.Template = cmCorrect
-		cm.Create(oc, itName, dr)
+		g.By("Build the FBC catalog image whose bundle carries the CRD owned by the CSV")
+		correctCatalogImage := olmv0util.BuildFBCCatalogFromLegacyFixture(oc, oc.Namespace(), catsrc.Name+"-correct", correctFixture)
 		catsrc.Name = "catsrc-21824-correct"
-		catsrc.Address = cm.Name
+		catsrc.Address = correctCatalogImage
 		catsrc.Create(oc, itName, dr)
 		sub.CatalogSourceName = catsrc.Name
 		sub.Create(oc, itName, dr)

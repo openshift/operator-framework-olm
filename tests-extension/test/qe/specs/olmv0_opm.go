@@ -363,16 +363,6 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 opm should", g.Label("NonHype
 		o.Expect(strings.Contains(string(output), "schema: olm.deprecations")).To(o.BeTrue())
 	})
 
-	g.It("PolarionID:34016-[OTP]opm can prune operators from catalog", g.Label("original-name:[sig-operator][Jira:OLM] OLMv0 opm should PolarionID:34016-opm can prune operators from catalog"), func() {
-		opmBaseDir := exutil.FixturePath("testdata", "opm")
-		indexDB := filepath.Join(opmBaseDir, "index_34016.db")
-		output, err := opmCLI.Run("registry").Args("prune", "-d", indexDB, "-p", "lib-bucket-provisioner").Output()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		if !strings.Contains(output, "deleting packages") || !strings.Contains(output, "pkg=planetscale") {
-			e2e.Failf("Failed to obtain the removed packages from prune : %s", output)
-		}
-	})
-
 	g.It("PolarionID:54168-[OTP][Skipped:Disconnected] opm support '--use-http' global flag", g.Label("original-name:[sig-operator][Jira:OLM] OLMv0 opm should PolarionID:54168-[Skipped:Disconnected] opm support '--use-http' global flag"), func() {
 		architecture.SkipArchitectures(oc, architecture.PPC64LE, architecture.S390X)
 		err := opmcli.EnsureContainerPolicy()
@@ -395,13 +385,6 @@ var _ = g.Describe("[sig-operator][Jira:OLM] OLMv0 opm should", g.Label("NonHype
 		output, err = opmCLI.Run("render").Args("quay.io/openshifttest/nginxolm-operator-index:v1", "--use-http").Output()
 		o.Expect(err).NotTo(o.HaveOccurred())
 		if !strings.Contains(output, "nginx-operator") {
-			e2e.Failf("Failed run render command : %s", output)
-		}
-
-		g.By("3) checking index add")
-		output, err = opmCLI.Run("index").Args("add", "-b", "quay.io/openshifttest/nginxolm-operator-bundle:v0.0.1", "-t", "quay.io/olmqe/nginxolm-operator-index:v54168", "--use-http", "--generate").Output()
-		o.Expect(err).NotTo(o.HaveOccurred())
-		if !strings.Contains(output, "writing dockerfile") {
 			e2e.Failf("Failed run render command : %s", output)
 		}
 

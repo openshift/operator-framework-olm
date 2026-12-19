@@ -8,8 +8,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/validation"
 
-	"github.com/operator-framework/operator-registry/alpha/model"
-	"github.com/operator-framework/operator-registry/alpha/property"
+	"github.com/operator-framework/operator-registry/v2/alpha/model"
+	"github.com/operator-framework/operator-registry/v2/alpha/property"
 )
 
 func ConvertToModel(cfg DeclarativeConfig) (model.Model, error) {
@@ -166,8 +166,8 @@ func ConvertToModel(cfg DeclarativeConfig) (model.Model, error) {
 				mb.Objects = b.Objects
 				mb.PropertiesP = props
 				mb.Version = ver
-				// TODO: Jordan: follow-up will evolve the internal types for more consistent use of VersionRelease
 				mb.Release = semver.Version{Pre: relver}
+				mb.LegacyReleaseVersion = b.usesLegacyReleaseVersion()
 			}
 		}
 		if !found {

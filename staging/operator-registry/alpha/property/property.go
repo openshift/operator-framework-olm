@@ -42,13 +42,9 @@ type Package struct {
 }
 
 // NOTICE: The Channel properties are for internal use only.
-//
-//	DO NOT use it for any public-facing functionalities.
-//	This API is in alpha stage and it is subject to change.
+// DO NOT use it for any public-facing functionalities.
 type Channel struct {
 	ChannelName string `json:"channelName"`
-	//Priority    string `json:"priority"`
-	Priority int `json:"priority"`
 }
 
 type PackageRequired struct {
@@ -87,6 +83,13 @@ type CSVMetadata struct {
 	MinKubeVersion            string                             `json:"minKubeVersion,omitempty"`
 	NativeAPIs                []metav1.GroupVersionKind          `json:"nativeAPIs,omitempty"`
 	Provider                  v1alpha1.AppLink                   `json:"provider,omitempty"`
+}
+
+func (m CSVMetadata) MarshalJSON() ([]byte, error) {
+	type csvMetadata CSVMetadata
+	m.APIServiceDefinitions = minifyAPIServices(m.APIServiceDefinitions)
+	m.CustomResourceDefinitions = minifyCustomResourceDefinitions(m.CustomResourceDefinitions)
+	return jsonMarshal(csvMetadata(m))
 }
 
 type Properties struct {
@@ -283,10 +286,45 @@ func MustBuildCSVMetadata(csv v1alpha1.ClusterServiceVersion) Property {
 	})
 }
 
-// NOTICE: The Channel properties are for internal use only.
-//
-//	DO NOT use it for any public-facing functionalities.
-//	This API is in alpha stage and it is subject to change.
-func MustBuildChannelPriority(name string, priority int) Property {
-	return MustBuild(&Channel{ChannelName: name, Priority: priority})
+func minifyAPIServices(apis v1alpha1.APIServiceDefinitions) v1alpha1.APIServiceDefinitions {
+	minify := func(descriptions []v1alpha1.APIServiceDescription) []v1alpha1.APIServiceDescription {
+		minified := make([]v1alpha1.APIServiceDescription, len(descriptions))
+		for i, description := range descriptions {
+			minified[i] = v1alpha1.APIServiceDescription{
+				Name:        description.Name,
+				Group:       description.Group,
+				Version:     description.Version,
+				Kind:        description.Kind,
+				DisplayName: description.DisplayName,
+				Description: description.Description,
+			}
+		}
+		return minified
+	}
+
+	return v1alpha1.APIServiceDefinitions{
+		Owned:    minify(apis.Owned),
+		Required: minify(apis.Required),
+	}
+}
+
+func minifyCustomResourceDefinitions(crds v1alpha1.CustomResourceDefinitions) v1alpha1.CustomResourceDefinitions {
+	minify := func(descriptions []v1alpha1.CRDDescription) []v1alpha1.CRDDescription {
+		minified := make([]v1alpha1.CRDDescription, len(descriptions))
+		for i, description := range descriptions {
+			minified[i] = v1alpha1.CRDDescription{
+				Name:        description.Name,
+				Version:     description.Version,
+				Kind:        description.Kind,
+				DisplayName: description.DisplayName,
+				Description: description.Description,
+			}
+		}
+		return minified
+	}
+
+	return v1alpha1.CustomResourceDefinitions{
+		Owned:    minify(crds.Owned),
+		Required: minify(crds.Required),
+	}
 }
