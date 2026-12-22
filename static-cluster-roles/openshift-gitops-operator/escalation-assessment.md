@@ -95,7 +95,8 @@ status:
         job-name: nightly-backup
         job-namespace: team-b
 EOF
-oc get job nightly-backup -n team-b      # NotFound once the controller terminates the measurement
+# Administrator-side check, run with a separate authorized kubeconfig (the namespace user gets Forbidden):
+oc --kubeconfig=admin.kubeconfig get job nightly-backup -n team-b      # NotFound once the controller terminates the measurement
 
 # 2) Query Datadog with the credentials stored in the controller namespace (openshift-gitops):
 oc apply -n team-a -f - <<EOF
@@ -712,7 +713,8 @@ metadata:
   name: escalate
 spec: {}
 EOF
-oc get role escalate-argocd-application-controller -n team-a -o yaml   # admin rules added by the operator
+# Administrator-side check, run with a separate authorized kubeconfig (the namespace user gets Forbidden):
+oc --kubeconfig=admin.kubeconfig get role escalate-argocd-application-controller -n team-a -o yaml   # admin rules added by the operator
 oc create rolebinding self-admin --clusterrole=admin --user="$(oc whoami)" -n team-a \
   --as=system:serviceaccount:team-a:escalate-argocd-application-controller
 oc auth can-i create rolebindings -n team-a     # yes
@@ -1450,7 +1452,8 @@ metadata:
 spec:
   managedBy: gitops-team
 EOF
-oc get rolebindings -n team-a                   # RoleBindings for the gitops-team Argo CD service accounts
+# Administrator-side check, run with a separate authorized kubeconfig (the namespace user gets Forbidden):
+oc --kubeconfig=admin.kubeconfig get rolebindings -n team-a                   # RoleBindings for the gitops-team Argo CD service accounts
 ```
 
 ### Opt-in ClusterRole
@@ -1919,7 +1922,8 @@ metadata:
 spec:
   namespaceScoped: false
 EOF
-oc get rolloutmanager -n openshift-gitops -o jsonpath='{.items[*].status.phase}'   # Failure
+# Administrator-side check, run with a separate authorized kubeconfig (the namespace user gets Forbidden):
+oc --kubeconfig=admin.kubeconfig get rolloutmanager -n openshift-gitops -o jsonpath='{.items[*].status.phase}'   # Failure
 
 # NAMESPACE_SCOPED_ARGO_ROLLOUTS=true, as a user with only namespace edit on "team-a":
 oc apply -n team-a -f - <<EOF
@@ -1933,7 +1937,8 @@ spec:
     labels:
       rbac.authorization.k8s.io/aggregate-to-view: "true"
 EOF
-oc get clusterrole argo-rollouts-aggregate-to-edit --show-labels
+# Administrator-side check, run with a separate authorized kubeconfig (the namespace user gets Forbidden):
+oc --kubeconfig=admin.kubeconfig get clusterrole argo-rollouts-aggregate-to-edit --show-labels
 ```
 
 ### Opt-in ClusterRole
@@ -2064,7 +2069,8 @@ spec:
       - setWeight: 100
       - pause: {}
 EOF
-oc get virtualservice reviews -n team-b -o yaml   # weights rewritten by the Rollouts controller
+# Administrator-side check, run with a separate authorized kubeconfig (the namespace user gets Forbidden):
+oc --kubeconfig=admin.kubeconfig get virtualservice reviews -n team-b -o yaml   # weights rewritten by the Rollouts controller
 ```
 
 ### Opt-in ClusterRole
