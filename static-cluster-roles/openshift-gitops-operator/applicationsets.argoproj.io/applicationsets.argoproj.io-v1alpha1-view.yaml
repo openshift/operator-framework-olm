@@ -1,6 +1,10 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
+  annotations:
+    security.openshift.io/namespace-escalation: "Safe"
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
   name: applicationsets.argoproj.io-v1alpha1-view
 rules:
 - verbs:
