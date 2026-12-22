@@ -1,6 +1,8 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
+  annotations:
+    security.openshift.io/namespace-escalation: "Escalating"
   name: gitcommitstatuses.promoter.argoproj.io-v1alpha1-view
 rules:
 - verbs:
